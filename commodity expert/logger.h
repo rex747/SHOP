@@ -42,11 +42,16 @@ private:
         auto now = std::chrono::system_clock::now();
         auto time_t_now = std::chrono::system_clock::to_time_t(now);
         auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()) % 1000;
+
         std::wstringstream ss;
+
         struct tm timeinfo;
+
         localtime_s(&timeinfo, &time_t_now);
+
         ss << std::put_time(&timeinfo, L"%Y-%m-%d %H:%M:%S");
         ss << L"." << std::setfill(L'0') << std::setw(3) << ms.count();
+
         return ss.str();
     }
 
@@ -62,7 +67,7 @@ private:
                 auto time_t_now = std::chrono::system_clock::to_time_t(now);
                 auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()) % 1000;
 
-                // ИСПРАВЛЕНИЕ: Добавлены миллисекунды для гарантии уникальности имени файла
+                // Добавлены миллисекунды для гарантии уникальности имени файла
                 std::wstringstream backupName;
                 backupName << logPath.parent_path() << L"\\"
                     << logPath.stem().c_str() << L"_"

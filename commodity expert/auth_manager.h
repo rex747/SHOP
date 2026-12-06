@@ -40,10 +40,13 @@ private:
     // МУТЕКС: Гарантирует, что только один поток может выполнять refresh одновременно
     mutable std::mutex m_refreshMutex;
     mutable std::mutex m_stateMutex;
+
     std::string m_phone;
     std::string m_role;
+
     bool m_isLoggedIn = false;
     int m_clientId = 0;
+
     std::wstring m_fullName;
     bool m_loginAttempted = false;
     std::string m_lastAttemptPhone;
@@ -101,7 +104,9 @@ private:
             m_token->accessToken = (*response)["access_token"].get<std::string>();
             if (response->contains("refresh_token") && (*response)["refresh_token"].is_string())
                 m_token->refreshToken = (*response)["refresh_token"].get<std::string>();
+
             auto now = std::chrono::system_clock::now();
+
             m_token->expiresAt = std::chrono::duration_cast<std::chrono::seconds>(
                 now.time_since_epoch()).count() + 3600;
         }
@@ -120,12 +125,16 @@ public:
     TOTPSetupResult setupTOTP(const std::wstring& phone) {
         nlohmann::json request;
         request["phone"] = wstring_to_utf8(phone);
+
         auto response = g_httpsClient.post(L"/api/v1/auth/totp/setup", request);
+
         TOTPSetupResult result{ false, "", "" };
+
         if (response && response->contains("success") && (*response)["success"].get<bool>()) {
             result.success = true;
             if (response->contains("secret")) result.secret = (*response)["secret"].get<std::string>();
             if (response->contains("uri")) result.uri = (*response)["uri"].get<std::string>();
+
             std::lock_guard<std::mutex> lock(m_stateMutex);
             m_phone = wstring_to_utf8(phone);
         }
@@ -136,7 +145,9 @@ public:
         nlohmann::json request;
         request["phone"] = wstring_to_utf8(phone);
         request["code"] = wstring_to_utf8(code);
+
         auto response = g_httpsClient.post(L"/api/v1/auth/totp/verify", request);
+
         if (!response) return false;
         if (response->contains("success") && (*response)["success"].get<bool>() &&
             response->contains("access_token") && (*response)["access_token"].is_string() &&
@@ -185,20 +196,12 @@ public:
                 return utf8_to_wstring(m_token->accessToken);
         }
 
-        // ================================================================
-        // ИСПРАВЛЕНИЕ: первая попытка обновления.
+        // первая попытка обновления.
         // Если она не удалась из-за временной сетевой ошибки
         // (WinHTTP таймаут, исчерпание пула соединений при 5–7
         // одновременных запросах от refreshList + pollLoop +
         // showItemInputForm + onItemSave + printReceipt),
         // выполняется ВТОРАЯ попытка.
-        //
-        // Ранее: при первой неудаче сразу возвращалась пустая строка.
-        // Теперь: одна повторная попытка с паузой 500 мс.
-        //
-        // Новые переменные и методы НЕ добавлены.
-        // Используется только существующий refreshAccessToken().
-        // ================================================================
         if (!refreshAccessToken()) {
             // Пауза 500 мс перед повторной попыткой.
             // Это даёт время освободить соединения WinHTTP,

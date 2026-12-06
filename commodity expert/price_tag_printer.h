@@ -1,12 +1,8 @@
 ﻿// price_tag_printer.h
-// =============================================================================
-// МОДУЛЬ ПЕЧАТИ ЦЕННИКОВ — КОМПОНОВКА ПО ОБРАЗЦУ 10008.jpg
-// ИСПРАВЛЕНИЯ Senior Developer (C++20, Production):
-// 1. Размеры шрифтов увеличены с 3 пт до 7-9 пт для четкой термопечати.
-// 2. Математика позиционирования (57 мм ширина ценника) сохранена, так как 
-//    она идеально вписывается в 70 мм печатной области (57 + 5 + 5 = 67 <= 70).
-// =============================================================================
+// МОДУЛЬ ПЕЧАТИ ЦЕННИКОВ 
+
 #pragma once
+
 #include <windows.h>
 #include <string>
 #include <vector>
@@ -15,7 +11,9 @@
 #include <ctime>
 #include <mutex>
 #include <gdiplus.h>
+
 #pragma comment(lib, "gdiplus.lib")
+
 #include "logger.h"
 #include "string_utils.h"
 #include "config.h"
@@ -72,11 +70,13 @@ struct PriceTagData {
     int ordinal = 0;
     int itemId = 0;
     int clientId = 0;
+
     std::wstring clientFullName;
     std::wstring workerFullName;
     std::wstring description;
     std::wstring characteristic;
     std::wstring note;
+
     double price = 0.0;
     double perUnitPay = 0.0;
     time_t date = 0;
@@ -248,9 +248,7 @@ private:
         return out;
     }
 
-    // =========================================================================
     // Кастомный делетер для Gdiplus::Bitmap
-    // =========================================================================
     struct GdiplusBitmapDeleter {
         void operator()(Gdiplus::Bitmap* b) const noexcept {
             if (b) {
@@ -260,9 +258,7 @@ private:
     };
     using GdiplusBitmapPtr = std::unique_ptr<Gdiplus::Bitmap, GdiplusBitmapDeleter>;
 
-    // =========================================================================
     // loadStatue() — RAII-версия
-    // =========================================================================
     static Gdiplus::Bitmap* loadStatue()
     {
         static std::once_flag flag;
@@ -296,9 +292,6 @@ private:
                 return;
             }
 
-            // hCopy владеет памятью; при CreateStreamOnHGlobal(..., TRUE, ...)
-            // владение перейдёт к потоку. Если CreateStreamOnHGlobal не удался —
-            // освобождаем hCopy вручную.
             HGLOBAL hCopy = GlobalAlloc(GMEM_MOVEABLE, sz);
             if (!hCopy) {
                 g_logger.error(L"PriceTagPrinter: GlobalAlloc failed");
@@ -380,13 +373,9 @@ private:
         return cached.get();   // владение остаётся у статического unique_ptr
     }
 
-    // =========================================================================
     // ЯВНОЕ ОСВОБОЖДЕНИЕ КЭША — ВЫЗВАТЬ ДО GdiplusShutdown()
-    // =========================================================================
     static void releaseStatueCache() noexcept {
-        // Доступ к static-локалу через ту же функцию невозможен; поэтому
-        // сделаем кэш глобальным для единицы трансляции:
-        // (см. вариант ниже — с вынесенным наружу unique_ptr)
+        
     }
 
     static void drawBarcodeVertical(HDC hdc, int x, int yTop, int yBottom, int maxWidthPx,
@@ -701,7 +690,7 @@ private:
         SelectObject(memDC.get(), fSmall.get());
         std::wstring workerStr = t.workerFullName;
 
-        // ИСПРАВЛЕНИЕ: Извлекаем только Имя из ФИО
+        // Извлекаем только Имя из ФИО
         std::wstring firstName = workerStr;
         size_t firstSpace = workerStr.find(L' ');
         if (firstSpace != std::wstring::npos) {

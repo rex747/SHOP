@@ -5,6 +5,7 @@
 #include <vector>
 #include <thread>
 #include <atomic>
+
 #include "config.h"
 #include "logger.h"
 #include "auth_manager.h"
@@ -29,6 +30,7 @@ private:
         ID_KEY_MODE, // Переключение между телефоном и паролем
         ID_KEY_CASE,    // переключение регистра (abc <-> ABC)
         ID_KEY_DIGITS,  // переключение цифры <-> буквы (цель НЕ меняется)
+
         // Буквы для пароля
         ID_KEY_A = 1100, ID_KEY_B, ID_KEY_C, ID_KEY_D, ID_KEY_E,
         ID_KEY_F, ID_KEY_G, ID_KEY_H, ID_KEY_I, ID_KEY_J,
@@ -42,7 +44,7 @@ private:
         RESULT_SUCCESS = 1,
         RESULT_NOT_FOUND = 2,
         RESULT_BLOCKED = 3,
-        RESULT_INVALID_PASSWORD = 4  // НОВЫЙ: неверный пароль
+        RESULT_INVALID_PASSWORD = 4  // неверный пароль
     };
 
     HWND m_hWnd;
@@ -55,16 +57,21 @@ private:
 
     HWND m_hStatusLabel;
     HWND m_hSubmitBtn;
+
     std::vector<HWND> m_allKeyButtons;
     HFONT m_hFontTitle, m_hFontButton, m_hFontLabel, m_hFontEdit;
     HBRUSH m_hGreenBrush, m_hRedBrush, m_hWhiteBrush, m_hGrayBrush;
+
     WNDPROC m_origEditProc;
     WNDPROC m_origPhoneProc, m_origPasswordProc;
+
     int m_resultCode;
     int m_clientId;
+
     std::wstring m_fullName;
     std::wstring m_normalizedPhone;
     std::string m_enteredPassword;  // введенный пароль
+
     bool m_loginSuccess;
     std::atomic<bool> m_isAuthenticating;
     bool m_passwordMode;  // режим ввода пароля (true) или телефона (false)
@@ -200,7 +207,7 @@ private:
         int clientWidth = rc.right - rc.left;
         int centerX = clientWidth / 2;
         int startY = 20;
-        // Шрифты и кисти — без изменений (создаются здесь же, как в текущей версии)
+        // Шрифты и кисти — без изменений 
         m_hFontTitle = CreateFontW(36, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Arial");
         m_hFontButton = CreateFontW(24, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Arial");
         m_hFontLabel = CreateFontW(20, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Arial");
@@ -221,6 +228,7 @@ private:
         m_hPhoneEdit = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_VISIBLE | WS_CHILD | ES_AUTOHSCROLL,
             centerX + 20, startY, 200, 40, m_hWnd, nullptr, g_hInstance, nullptr);
         SendMessageW(m_hPhoneEdit, WM_SETFONT, (WPARAM)m_hFontEdit, TRUE);
+
         m_origEditProc = reinterpret_cast<WNDPROC>(SetWindowLongPtrW(m_hPhoneEdit, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(EditSubclassProc)));
         SetWindowLongPtrW(m_hPhoneEdit, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(m_origEditProc));
         startY += 50;                                   // = 130
@@ -236,6 +244,7 @@ private:
             WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON | BS_NOTIFY,
             centerX + 175, startY, 45, 40, m_hWnd, (HMENU)(INT_PTR)ID_KEY_EYE, g_hInstance, nullptr);
         SendMessageW(m_hEyeBtn, WM_SETFONT, (WPARAM)m_hFontEdit, TRUE);
+
         // Запоминаем ИСХОДНЫЙ маскирующий символ ES_PASSWORD, чтобы при скрытии
         // восстанавливать точно его, а не произвольный.
         m_passwordChar = (wchar_t)SendMessageW(m_hPasswordEdit, EM_GETPASSWORDCHAR, 0, 0);
@@ -271,7 +280,7 @@ private:
 
     void createKeyboard(int centerX, int startY) {
         struct KeyDef { int row, col; int id; const wchar_t* label; };
-        // НОВОЕ: полные наборы обоих регистров (все 26 букв)
+        // полные наборы обоих регистров (все 26 букв)
         static const wchar_t* UPPER[26] = { L"A",L"B",L"C",L"D",L"E",L"F",L"G",L"H",L"I",L"J",L"K",L"L",L"M",
             L"N",L"O",L"P",L"Q",L"R",L"S",L"T",L"U",L"V",L"W",L"X",L"Y",L"Z" };
         static const wchar_t* LOWER[26] = { L"a",L"b",L"c",L"d",L"e",L"f",L"g",L"h",L"i",L"j",L"k",L"l",L"m",
@@ -352,27 +361,56 @@ private:
             SetWindowLongPtrW(m_hPasswordEdit, GWLP_USERDATA, 0);
             m_origPasswordProc = nullptr;
         }
-        if (m_hFontTitle) { DeleteObject(m_hFontTitle); m_hFontTitle = nullptr; }
-        if (m_hFontButton) { DeleteObject(m_hFontButton); m_hFontButton = nullptr; }
-        if (m_hFontLabel) { DeleteObject(m_hFontLabel); m_hFontLabel = nullptr; }
-        if (m_hFontEdit) { DeleteObject(m_hFontEdit); m_hFontEdit = nullptr; }
-        if (m_hGreenBrush) { DeleteObject(m_hGreenBrush); m_hGreenBrush = nullptr; }
-        if (m_hRedBrush) { DeleteObject(m_hRedBrush); m_hRedBrush = nullptr; }
-        if (m_hWhiteBrush) { DeleteObject(m_hWhiteBrush); m_hWhiteBrush = nullptr; }
-        if (m_hGrayBrush) { DeleteObject(m_hGrayBrush); m_hGrayBrush = nullptr; }
+        if (m_hFontTitle) { 
+            DeleteObject(m_hFontTitle); 
+            m_hFontTitle = nullptr; 
+        }
+        if (m_hFontButton) { 
+            DeleteObject(m_hFontButton); 
+            m_hFontButton = nullptr; 
+        }
+        if (m_hFontLabel) { 
+            DeleteObject(m_hFontLabel); 
+            m_hFontLabel = nullptr; 
+        }
+        if (m_hFontEdit) { 
+            DeleteObject(m_hFontEdit); 
+            m_hFontEdit = nullptr; 
+        }
+        if (m_hGreenBrush) { 
+            DeleteObject(m_hGreenBrush); 
+            m_hGreenBrush = nullptr; 
+        }
+        if (m_hRedBrush) { 
+            DeleteObject(m_hRedBrush); 
+            m_hRedBrush = nullptr; 
+        }
+        if (m_hWhiteBrush) { 
+            DeleteObject(m_hWhiteBrush); 
+            m_hWhiteBrush = nullptr; 
+        }
+        if (m_hGrayBrush) { 
+            DeleteObject(m_hGrayBrush); 
+            m_hGrayBrush = nullptr; 
+        }
         g_logger.info(L"LoginWindow: resources released");
     }
 
     LRESULT onCtlColorBtn(HDC hdc, HWND hBtn) {
         SetTextColor(hdc, RGB(255, 255, 255));
-        if (hBtn == m_hSubmitBtn) { SetBkColor(hdc, Config::PRIMARY_COLOR); return (LRESULT)m_hGreenBrush; }
-        else { SetBkColor(hdc, RGB(80, 80, 80)); return (LRESULT)m_hGrayBrush; }
+        if (hBtn == m_hSubmitBtn) { 
+            SetBkColor(hdc, Config::PRIMARY_COLOR); 
+            return (LRESULT)m_hGreenBrush; 
+        }
+        else { 
+            SetBkColor(hdc, RGB(80, 80, 80)); 
+            return (LRESULT)m_hGrayBrush; }
     }
 
     LRESULT onCtlColorStatic(HDC hdc) {
         SetTextColor(hdc, RGB(0, 0, 0));
         SetBkMode(hdc, TRANSPARENT);
-        return (LRESULT)m_hWhiteBrush;   // ИСПРАВЛЕНИЕ: было GetStockObject(NULL_BRUSH)
+        return (LRESULT)m_hWhiteBrush;   
     }
 
     LRESULT onCtlColorEdit(HDC hdc, HWND hEdit) {
@@ -387,7 +425,8 @@ private:
     void onCommand(WPARAM wParam) {
         const int cmd = LOWORD(wParam);
         const int code = HIWORD(wParam);
-        if (code != BN_CLICKED) return;
+        if (code != BN_CLICKED) 
+            return;
         if (m_isAuthenticating.load()) {
             g_logger.info(L"LoginWindow: onCommand ignored, authenticating in progress");
             return;
@@ -442,7 +481,7 @@ private:
             m_keyLayout = (m_keyLayout == 2) ? 1 : 2;
             rebuildKeyboard();
             SetFocus(m_hPasswordEdit);
-            // === ИСПРАВЛЕНИЕ: каретка в конец текста после возврата фокуса ===
+            // === каретка в конец текста после возврата фокуса ===
             const int len = GetWindowTextLengthW(m_hPasswordEdit);
             SendMessageW(m_hPasswordEdit, EM_SETSEL, (WPARAM)len, (LPARAM)len);
             g_logger.info(L"LoginWindow: case switched, layout=" + std::to_wstring(m_keyLayout) +
@@ -456,7 +495,7 @@ private:
             rebuildKeyboard();
             HWND hTarget = m_passwordMode ? m_hPasswordEdit : m_hPhoneEdit;
             SetFocus(hTarget);
-            // === ИСПРАВЛЕНИЕ: каретка в конец текста после возврата фокуса ===
+            // === каретка в конец текста после возврата фокуса ===
             const int len = GetWindowTextLengthW(hTarget);
             SendMessageW(hTarget, EM_SETSEL, (WPARAM)len, (LPARAM)len);
             g_logger.info(L"LoginWindow: digits/letters switched, layout=" + std::to_wstring(m_keyLayout) +
@@ -487,7 +526,7 @@ private:
             if (id >= ID_KEY_1 && id <= ID_KEY_9) ch = L'0' + (id - ID_KEY_1 + 1);
             else if (id == ID_KEY_0) ch = L'0';
             else if (id >= ID_KEY_A && id <= ID_KEY_Z)
-                // регистр берётся из раскладки (ранее всегда нижний)
+                // регистр берётся из раскладки 
                 ch = (m_keyLayout == 2) ? L'A' + (id - ID_KEY_A) : L'a' + (id - ID_KEY_A);
             else return;
             int maxLen = m_passwordMode ? 32 : 15;
@@ -498,7 +537,7 @@ private:
             break;
         }
         }
-        // === ИСПРАВЛЕНИЕ: после ЛЮБОЙ модификации текста фиксируем каретку
+        // === после ЛЮБОЙ модификации текста фиксируем каретку
         // === В КОНЦЕ текста, чтобы WM_SETTEXT не оставлял её в позиции 0.
         // === Тогда при последующем SetFocus() пользователь видит курсор
         // === в конце введённого пароля, а не в начале.
@@ -556,7 +595,7 @@ private:
 
             nlohmann::json request;
             request["phone"] = wstring_to_utf8(phoneCopy);
-            // НОВОЕ: читаем пароль из поля ввода и отправляем на сервер
+            // читаем пароль из поля ввода и отправляем на сервер
             wchar_t pwdBuf[64] = {};
             GetWindowTextW(m_hPasswordEdit, pwdBuf, 64);
             request["password"] = wstring_to_utf8(std::wstring(pwdBuf));
@@ -672,7 +711,7 @@ private:
             if (passwordOk) {
                 g_logger.info(L"LoginWindow: password correct, creating WorkerRegistrationWindow for " + m_normalizedPhone);
 
-                // НОВОЕ: Определяем роль регистрируемого пользователя.
+                // Определяем роль регистрируемого пользователя.
                 // Если введён специальный пароль администратора для директора,
                 // регистрируем с ролью "director". Иначе — "worker".
                 // Это позволяет использовать существующий диалог пароля без
@@ -701,7 +740,7 @@ private:
                 int result = regWnd.show(m_hWnd);
                 if (result == IDOK) {
                     g_logger.info(L"LoginWindow: registration successful, performing auto-login for " + m_normalizedPhone);
-                    // ИСПРАВЛЕНИЕ: берём СГЕНЕРИРОВАННЫЙ сервером пароль из окна регистрации,
+                    // берём СГЕНЕРИРОВАННЫЙ сервером пароль из окна регистрации,
                     // а не то, что набрано в поле пароля до регистрации (этого хеша в БД нет).
                     std::string password = regWnd.getGeneratedPassword();
                     if (password.empty()) {
@@ -723,7 +762,7 @@ private:
                             ? (*response)["expires_at"].get<int64_t>()
                             : std::chrono::duration_cast<std::chrono::seconds>(
                                 std::chrono::system_clock::now().time_since_epoch()).count() + 3600;
-                        // ИСПРАВЛЕНИЕ: сохраняем роль из ответа, иначе main.cpp после
+                        // сохраняем роль из ответа, иначе main.cpp после
                         // автовхода не отличит директора от товароведа
                         if (response->contains("role") && (*response)["role"].is_string()) {
                             g_authManager.setRole((*response)["role"].get<std::string>());
@@ -799,12 +838,18 @@ private:
             return false;
         }
 
-        HWND hLabel = CreateWindowExW(0, L"STATIC", L"Пароль администратора:", WS_VISIBLE | WS_CHILD, 20, 30, 150, 30, hDlg, nullptr, g_hInstance, nullptr);
-        HWND hEdit = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_VISIBLE | WS_CHILD | ES_PASSWORD, 180, 30, 180, 30, hDlg, (HMENU)1, g_hInstance, nullptr);
-        HWND hOk = CreateWindowExW(0, L"BUTTON", L"OK", WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON | BS_DEFPUSHBUTTON, 80, 100, 100, 40, hDlg, (HMENU)2, g_hInstance, nullptr);
-        HWND hCancel = CreateWindowExW(0, L"BUTTON", L"Отмена", WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON, 220, 100, 100, 40, hDlg, (HMENU)3, g_hInstance, nullptr);
+        HWND hLabel = CreateWindowExW(0, L"STATIC", L"Пароль администратора:", 
+            WS_VISIBLE | WS_CHILD, 20, 30, 150, 30, hDlg, nullptr, g_hInstance, nullptr);
+        HWND hEdit = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", 
+            WS_VISIBLE | WS_CHILD | ES_PASSWORD, 180, 30, 180, 30, hDlg, (HMENU)1, g_hInstance, nullptr);
+        HWND hOk = CreateWindowExW(0, L"BUTTON", L"OK", 
+            WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON | BS_DEFPUSHBUTTON, 80, 100, 100, 40, hDlg, (HMENU)2, g_hInstance, nullptr);
+        HWND hCancel = CreateWindowExW(0, L"BUTTON", L"Отмена", 
+            WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON, 220, 100, 100, 40, hDlg, (HMENU)3, g_hInstance, nullptr);
 
-        HFONT hFont = CreateFontW(18, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Arial");
+        HFONT hFont = CreateFontW(18, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, 
+            DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Arial");
+
         SendMessageW(hLabel, WM_SETFONT, (WPARAM)hFont, TRUE);
         SendMessageW(hEdit, WM_SETFONT, (WPARAM)hFont, TRUE);
         SendMessageW(hOk, WM_SETFONT, (WPARAM)hFont, TRUE);
@@ -817,6 +862,7 @@ private:
 
         bool passwordOk = false;
         bool dialogClosed = false;
+
         MSG msg;
 
         while (!dialogClosed && IsWindow(hDlg)) {
@@ -899,18 +945,13 @@ public:
             classRegistered = true;
         }
 
-        // =========================================================================
-        // ИСПРАВЛЕНИЕ: требуемая КЛИЕНТская высота = 570 (низ кнопки «Войти» 560 + запас 10),
-        // ширина клиента 500. AdjustWindowRectW добавляет НЕклиентскую область
-        // (заголовок, рамку) для ТОГО ЖЕ стиля, с которым создаётся окно.
-        // Это исключает обрезание кнопки «Войти» при любой теме/DPI.
-        // =========================================================================
         const DWORD dwStyle = WS_OVERLAPPEDWINDOW & ~(WS_MAXIMIZEBOX | WS_THICKFRAME);
         const int CLIENT_WIDTH = 500;
         const int CLIENT_HEIGHT = 670;
         const int ncWidth = 2 * (GetSystemMetrics(SM_CXFRAME) + GetSystemMetrics(SM_CXPADDEDBORDER));
         const int ncHeight = GetSystemMetrics(SM_CYCAPTION)
             + 2 * (GetSystemMetrics(SM_CYFRAME) + GetSystemMetrics(SM_CXPADDEDBORDER));
+
         int width = CLIENT_WIDTH + ncWidth;
         int height = CLIENT_HEIGHT + ncHeight;
         g_logger.info(L"LoginWindow: computed window size = " + std::to_wstring(width) +
@@ -921,11 +962,16 @@ public:
         int y = (GetSystemMetrics(SM_CYSCREEN) - height) / 2;
         m_hWnd = CreateWindowExW(WS_EX_WINDOWEDGE, L"LoginWindowClass", L"Вход",
             dwStyle, x, y, width, height, hParent, nullptr, g_hInstance, this);
-        if (!m_hWnd) { g_logger.error(L"LoginWindow: Failed to create window"); return false; }
+
+        if (!m_hWnd) { 
+            g_logger.error(L"LoginWindow: Failed to create window"); 
+            return false; 
+        }
 
         EnableWindow(hParent, FALSE);
         ShowWindow(m_hWnd, SW_SHOW);
         UpdateWindow(m_hWnd);
+
         MSG msg;
         while (GetMessage(&msg, nullptr, 0, 0)) {
             TranslateMessage(&msg);

@@ -140,7 +140,7 @@ public:
             return std::nullopt;
         }
 
-        // ИСПРАВЛЕНИЕ: Проверка HTTP статуса ответа
+        // Проверка HTTP статуса ответа
         DWORD statusCode = 0;
         DWORD statusCodeSize = sizeof(statusCode);
 
@@ -276,7 +276,7 @@ public:
             return std::nullopt;
         }
 
-        // ИСПРАВЛЕНИЕ: Проверка HTTP статуса ответа
+        // Проверка HTTP статуса ответа
         DWORD statusCode = 0;
         DWORD statusCodeSize = sizeof(statusCode);
         if (WinHttpQueryHeaders(hRequest, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,

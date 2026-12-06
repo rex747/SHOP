@@ -1,14 +1,5 @@
 ﻿// worker_window.h
-// =============================================================================
-// ФИНАЛЬНАЯ PRODUCTION-ВЕРСИЯ (C++20, Visual Studio 2022)
-// ИСПРАВЛЕНИЯ ПО ЗАДАНИЮ (ДОПОЛНЕНИЕ К ПРЕДЫДУЩЕМУ РЕШЕНИЮ):
-// 1. Устранено пересечение меток имени товароведа и суммы за сутки с метками
-//    выплат комитенту: каждая группа кнопок теперь на отдельной строке.
-// 2. Кнопка «Удалить строку», имя товароведа и сумма за сутки отображаются
-//    НЕЗАВИСИМО от типа очереди (добавлены во все массивы управления).
-// 3. Позиционирование: справа от «Отмена» — имя, ещё правее — сумма.
-//    Кнопка «Удалить строку» — строкой выше.
-// =============================================================================
+
 #pragma once
 #include <windows.h>
 #include <commctrl.h>
@@ -25,6 +16,7 @@
 #include <atomic>
 #include <mutex>
 #include <fstream>
+
 #include "config.h"
 #include "logger.h"
 #include "https_client.h"
@@ -44,9 +36,7 @@ extern AuthManager g_authManager;
 
 using json = nlohmann::json;
 
-// =============================================================================
 // ИДЕНТИФИКАТОРЫ ЭЛЕМЕНТОВ УПРАВЛЕНИЯ
-// =============================================================================
 #define ID_ITEM_DATE_LABEL              1001
 #define ID_ITEM_NUMBER_EDIT             1002
 #define ID_ITEM_DESC_EDIT               1003
@@ -96,6 +86,12 @@ using json = nlohmann::json;
 #define ID_COMMIT_PHONE_DISPLAY_VALUE   1126
 #define ID_COMMIT_BIRTHDATE_DISPLAY_LABEL   1127
 #define ID_COMMIT_BIRTHDATE_DISPLAY_VALUE   1128
+// === НОВЫЕ ИДЕНТИФИКАТОРЫ ДЛЯ ПОЛЯ ИНН ===
+// Следующие свободные номера после 1128.
+// Используются для метки и edit-контрола поля ИНН
+// в форме регистрации нового комитента (очередь first_time).
+#define ID_COMMIT_INN_LABEL             1129
+#define ID_COMMIT_INN_EDIT              1130
 #define ID_DELETE_TICKET_BTN            4
 #define ID_SEARCH_CLIENT_BTN            5
 #define WM_RECEIPT_PRINT                (WM_APP + 4)
@@ -103,9 +99,7 @@ using json = nlohmann::json;
 #define WM_CLIENT_DATA_LOADED           (WM_APP + 6)
 #define WM_DELETE_TICKET_RESULT         (WM_APP + 7)
 
-// =============================================================================
 // БЕЗОПАСНАЯ ПЕРЕДАЧА ВЛАДЕНИЯ ЧЕРЕЗ PostMessage
-// =============================================================================
 template <typename T>
 bool SafePostMessageOwnership(HWND hWnd, UINT msg, WPARAM wParam,
     std::unique_ptr<T> payload) noexcept
@@ -138,9 +132,7 @@ bool SafePostMessageOwnership(HWND hWnd, UINT msg, WPARAM wParam,
     return true;
 }
 
-// =============================================================================
-// СТРУКТУРА ItemSaveResult (глобальная область видимости)
-// =============================================================================
+// СТРУКТУРА ItemSaveResult 
 struct ItemSaveResult {
     bool success;
     std::wstring errorMsg;
@@ -149,9 +141,7 @@ struct ItemSaveResult {
     json createdItems;
 };
 
-// =============================================================================
 // НОРМАЛИЗАЦИЯ ТЕЛЕФОНА
-// =============================================================================
 namespace WorkerPhoneUtils {
     inline std::wstring extractDigits(const std::wstring& input) {
         std::wstring digits;
@@ -172,9 +162,7 @@ namespace WorkerPhoneUtils {
     }
 }
 
-// =============================================================================
 // ПОДКЛАССИФИКАЦИЯ EDIT-КОНТРОЛОВ ДЛЯ НАВИГАЦИИ ПО Enter
-// =============================================================================
 static LRESULT CALLBACK EditEnterSubclassProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     if (msg == WM_KEYDOWN && wParam == VK_RETURN) {
         g_logger.info(L"EditEnterSubclassProc: VK_RETURN pressed in control");
@@ -233,9 +221,7 @@ static void UnsubclassEdit(HWND hEdit) {
     }
 }
 
-// =============================================================================
 // КЛАСС МОДАЛЬНОГО ОКНА «ПОИСК КОМИТЕНТА»
-// =============================================================================
 class ClientSearchDialog {
 private:
     HWND m_hWnd;
@@ -247,9 +233,12 @@ private:
     HWND m_hCloseBtn;
     HWND m_hResultEdit;
     HWND m_hStatusLabel;
+
     HFONT m_hFont;
     HFONT m_hFontBold;
+
     bool m_isSearching;
+
     static constexpr UINT WM_SEARCH_RESULT = WM_APP + 200;
     static constexpr const wchar_t* CLASS_NAME = L"ClientSearchDialogClass";
     static constexpr int DIALOG_WIDTH = 750;
@@ -382,9 +371,20 @@ private:
         else {
             path = L"/api/v1/clients/search?";
             bool firstParam = true;
-            if (!lastName.empty()) { if (!firstParam) path += L"&"; path += L"last_name=" + lastName; firstParam = false; }
-            if (!firstName.empty()) { if (!firstParam) path += L"&"; path += L"first_name=" + firstName; firstParam = false; }
-            if (!middleName.empty()) { if (!firstParam) path += L"&"; path += L"middle_name=" + middleName; }
+            if (!lastName.empty()) { 
+                if (!firstParam) path += L"&"; 
+                path += L"last_name=" + lastName; 
+                firstParam = false; 
+            }
+            if (!firstName.empty()) { 
+                if (!firstParam) path += L"&"; 
+                path += L"first_name=" + firstName; 
+                firstParam = false; 
+            }
+            if (!middleName.empty()) { 
+                if (!firstParam) path += L"&"; 
+                path += L"middle_name=" + middleName; 
+            }
         }
 
         std::wstring authToken = g_authManager.getAuthToken();
@@ -527,9 +527,11 @@ public:
         m_hWnd = CreateWindowExW(WS_EX_WINDOWEDGE | WS_EX_DLGMODALFRAME, CLASS_NAME, L"Поиск комитента",
             WS_POPUP | WS_CAPTION | WS_SYSMENU, x, y, DIALOG_WIDTH, DIALOG_HEIGHT, hParent, nullptr, g_hInstance, this);
         if (!m_hWnd) return;
+
         EnableWindow(hParent, FALSE);
         ShowWindow(m_hWnd, SW_SHOW);
         UpdateWindow(m_hWnd);
+
         MSG msg;
         while (IsWindow(m_hWnd) && GetMessage(&msg, nullptr, 0, 0)) { TranslateMessage(&msg); DispatchMessage(&msg); }
         EnableWindow(hParent, TRUE);
@@ -537,9 +539,7 @@ public:
     }
 };
 
-// =============================================================================
 // КЛАСС WorkerWindow
-// =============================================================================
 class WorkerWindow {
 private:
     HWND m_hWnd;
@@ -551,15 +551,20 @@ private:
     HFONT m_hFont;
     HFONT m_hSmallFont;
     HBRUSH m_hBrush;
+
     std::vector<json> m_tickets;
+
     std::mutex m_mutex;
+
     std::atomic<bool> m_running;
     std::thread m_refreshThread;
     std::wstring m_currentQueueType;
     std::vector<std::wstring> m_queueTypeIds;
     std::atomic<bool> m_closing{ false };
+
     ISpVoice* m_pVoice = nullptr;
     bool m_comInitialized = false;
+
     static constexpr int REFRESH_INTERVAL_MS = 2000;
 
     HWND m_hItemDateLabel, m_hItemNumberEdit, m_hItemDescEdit, m_hItemPriceEdit;
@@ -572,7 +577,9 @@ private:
     HWND m_hEditRecordBtn;
     HWND m_hCancelInputBtn;
     HWND m_hCommitBlockTitle;
+
     std::vector<HWND> m_scrollableControls;
+
     int m_rightScrollPos = 0;
     int m_rightContentHeight = 0;
 
@@ -585,6 +592,12 @@ private:
     HWND m_hCommitPassNumberLabel, m_hCommitPassNumberEdit;
     HWND m_hCommitPhoneLabel, m_hCommitPhoneEdit;
     HWND m_hCommitAddressLabel, m_hCommitAddressEdit;
+    // === НОВЫЕ ПОЛЯ ДЛЯ ИНН ===
+    // Метка и edit-контрол для ввода ИНН комитента.
+    // ИНН — 12 цифр, только числовые значения.
+    // Поле отображается только в очереди "В первый раз" (first_time),
+    // когда товаровед регистрирует нового комитента.
+    HWND m_hCommitInnLabel, m_hCommitInnEdit;
     HWND m_hCommitSaveBtn, m_hCommitCancelBtn;
     HWND m_hCommitFioLabel, m_hCommitFioValue;
     HWND m_hCommitIdLabel, m_hCommitIdValue;
@@ -599,12 +612,16 @@ private:
     HWND m_hDeleteRowBtn;
 
     int m_currentClientId;
+
     std::wstring m_currentTicketNumber;
     std::wstring m_currentWindowNumber;
     std::wstring m_currentClientName;
+
     int64_t m_currentTicketAcceptedAt = 0;
     long long m_currentAppendixNumber = 0;
+
     std::mutex m_appendixMutex;
+
     json m_currentAcceptedTicket;
     bool m_hasCurrentAcceptedTicket = false;
     std::vector<json> m_tempItems;
@@ -615,6 +632,7 @@ private:
     std::wstring m_loadedClientFio;
     std::wstring m_loadedClientPhone;
     std::wstring m_loadedClientBirthDate;
+
     std::mutex m_clientDataMutex;
 
     // Мьютекс для потокобезопасной работы с локальным файлом суммы за сутки
@@ -641,7 +659,7 @@ private:
         HWND edits[] = {
             m_hCommitLastNameEdit, m_hCommitFirstNameEdit, m_hCommitMiddleNameEdit,
             m_hCommitBirthDateEdit, m_hCommitPassSeriesEdit, m_hCommitPassNumberEdit,
-            m_hCommitPhoneEdit, m_hCommitAddressEdit,
+            m_hCommitPhoneEdit, m_hCommitAddressEdit, m_hCommitInnEdit,
             m_hItemDescEdit, m_hItemPriceEdit, m_hItemQtyEdit, m_hItemNoteEdit
         };
         for (HWND h : edits) UnsubclassEdit(h);
@@ -870,15 +888,25 @@ private:
         RECT rc; GetClientRect(m_hWnd, &rc);
         int width = rc.right - rc.left, height = rc.bottom - rc.top;
         int leftListWidth = (width * 20) / 100;
+
         if (leftListWidth < 180) leftListWidth = 180;
+
         int rightStart = leftListWidth + 10, rightWidth = width - rightStart - 10;
-        if (rightWidth < 400) { showItemInputControls(false); return; }
+
+        if (rightWidth < 400) { 
+            showItemInputControls(false); 
+            return; 
+        }
+
         SetWindowPos(m_hListBox, NULL, 20, 60, leftListWidth - 40, height - 190, SWP_NOZORDER);
         SetWindowPos(m_hStatusLabel, NULL, 20, height - 120, leftListWidth - 40, 30, SWP_NOZORDER);
+
         int btnW = (leftListWidth - 40 - 10) / 2;
         SetWindowPos(m_hAcceptBtn, NULL, 20, height - 80, btnW, 50, SWP_NOZORDER);
         SetWindowPos(m_hServeBtn, NULL, 20 + btnW + 10, height - 80, btnW, 50, SWP_NOZORDER);
+
         destroyItemInputControls();
+
         createItemInputControls(rightStart, 80, rightWidth);
     }
 
@@ -904,6 +932,7 @@ private:
             m_hCommitPassNumberLabel, m_hCommitPassNumberEdit,
             m_hCommitPhoneLabel, m_hCommitPhoneEdit,
             m_hCommitAddressLabel, m_hCommitAddressEdit,
+            m_hCommitInnLabel, m_hCommitInnEdit,
             m_hCommitSaveBtn, m_hCommitCancelBtn,
             m_hCommitFioLabel, m_hCommitFioValue,
             m_hCommitIdLabel, m_hCommitIdValue,
@@ -914,9 +943,7 @@ private:
         for (auto& c : controls) { if (c) { DestroyWindow(c); c = nullptr; } }
     }
 
-    // =============================================================================
     // МЕТОДЫ ДЛЯ РАБОТЫ С ЛОКАЛЬНЫМ ФАЙЛОМ СУММЫ ЗА СУТКИ
-    // =============================================================================
     std::wstring getDailyAmountFilePath() {
         return Config::getAppDataPath() + L"\\daily_amount.json";
     }
@@ -1008,55 +1035,114 @@ private:
             top += 10;
 
             if (!m_isCommitDataSaved) {
-                m_hCommitLastNameLabel = CreateWindowExW(0, L"STATIC", L"Фамилия:", WS_VISIBLE | WS_CHILD | SS_RIGHT, left, top, labelW, editH, m_hWnd, (HMENU)ID_COMMIT_LASTNAME_LABEL, g_hInstance, nullptr);
-                m_hCommitLastNameEdit = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_VISIBLE | WS_CHILD | WS_TABSTOP | ES_AUTOHSCROLL, left + labelW + 5, top, editW, editH, m_hWnd, (HMENU)ID_COMMIT_LASTNAME_EDIT, g_hInstance, nullptr);
+                m_hCommitLastNameLabel = CreateWindowExW(0, L"STATIC", L"Фамилия:", 
+                    WS_VISIBLE | WS_CHILD | SS_RIGHT, left, top, labelW, editH, m_hWnd, (HMENU)ID_COMMIT_LASTNAME_LABEL, g_hInstance, nullptr);
+                m_hCommitLastNameEdit = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_VISIBLE | WS_CHILD | WS_TABSTOP | ES_AUTOHSCROLL, 
+                    left + labelW + 5, top, editW, editH, m_hWnd, (HMENU)ID_COMMIT_LASTNAME_EDIT, g_hInstance, nullptr);
                 SubclassEditForEnterNavigation(m_hCommitLastNameEdit);
                 top += rowH;
 
-                m_hCommitFirstNameLabel = CreateWindowExW(0, L"STATIC", L"Имя:", WS_VISIBLE | WS_CHILD | SS_RIGHT, left, top, labelW, editH, m_hWnd, (HMENU)ID_COMMIT_FIRSTNAME_LABEL, g_hInstance, nullptr);
-                m_hCommitFirstNameEdit = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_VISIBLE | WS_CHILD | WS_TABSTOP | ES_AUTOHSCROLL, left + labelW + 5, top, editW, editH, m_hWnd, (HMENU)ID_COMMIT_FIRSTNAME_EDIT, g_hInstance, nullptr);
+                m_hCommitFirstNameLabel = CreateWindowExW(0, L"STATIC", L"Имя:", 
+                    WS_VISIBLE | WS_CHILD | SS_RIGHT, left, top, labelW, editH, m_hWnd, (HMENU)ID_COMMIT_FIRSTNAME_LABEL, g_hInstance, nullptr);
+                m_hCommitFirstNameEdit = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", 
+                    WS_VISIBLE | WS_CHILD | WS_TABSTOP | ES_AUTOHSCROLL, 
+                    left + labelW + 5, top, editW, editH, m_hWnd, (HMENU)ID_COMMIT_FIRSTNAME_EDIT, g_hInstance, nullptr);
                 SubclassEditForEnterNavigation(m_hCommitFirstNameEdit);
                 top += rowH;
 
-                m_hCommitMiddleNameLabel = CreateWindowExW(0, L"STATIC", L"Отчество:", WS_VISIBLE | WS_CHILD | SS_RIGHT, left, top, labelW, editH, m_hWnd, (HMENU)ID_COMMIT_MIDDLENAME_LABEL, g_hInstance, nullptr);
-                m_hCommitMiddleNameEdit = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_VISIBLE | WS_CHILD | WS_TABSTOP | ES_AUTOHSCROLL, left + labelW + 5, top, editW, editH, m_hWnd, (HMENU)ID_COMMIT_MIDDLENAME_EDIT, g_hInstance, nullptr);
+                m_hCommitMiddleNameLabel = CreateWindowExW(0, L"STATIC", L"Отчество:", 
+                    WS_VISIBLE | WS_CHILD | SS_RIGHT, left, top, labelW, editH, m_hWnd, (HMENU)ID_COMMIT_MIDDLENAME_LABEL, g_hInstance, nullptr);
+                m_hCommitMiddleNameEdit = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", 
+                    WS_VISIBLE | WS_CHILD | WS_TABSTOP | ES_AUTOHSCROLL, 
+                    left + labelW + 5, top, editW, editH, m_hWnd, (HMENU)ID_COMMIT_MIDDLENAME_EDIT, g_hInstance, nullptr);
                 SubclassEditForEnterNavigation(m_hCommitMiddleNameEdit);
                 top += rowH;
 
-                m_hCommitBirthDateLabel = CreateWindowExW(0, L"STATIC", L"Дата рождения:", WS_VISIBLE | WS_CHILD | SS_RIGHT, left, top, labelW, editH, m_hWnd, (HMENU)ID_COMMIT_BIRTHDATE_LABEL, g_hInstance, nullptr);
-                m_hCommitBirthDateEdit = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_VISIBLE | WS_CHILD | WS_TABSTOP | ES_AUTOHSCROLL, left + labelW + 5, top, editW / 2, editH, m_hWnd, (HMENU)ID_COMMIT_BIRTHDATE_EDIT, g_hInstance, nullptr);
+                m_hCommitBirthDateLabel = CreateWindowExW(0, L"STATIC", L"Дата рождения:", 
+                    WS_VISIBLE | WS_CHILD | SS_RIGHT, left, top, labelW, editH, m_hWnd, (HMENU)ID_COMMIT_BIRTHDATE_LABEL, g_hInstance, nullptr);
+                m_hCommitBirthDateEdit = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", 
+                    WS_VISIBLE | WS_CHILD | WS_TABSTOP | ES_AUTOHSCROLL, left + labelW + 5, 
+                    top, editW / 2, editH, m_hWnd, (HMENU)ID_COMMIT_BIRTHDATE_EDIT, g_hInstance, nullptr);
                 SubclassEditForEnterNavigation(m_hCommitBirthDateEdit);
                 top += rowH;
 
-                m_hCommitPassTypeLabel = CreateWindowExW(0, L"STATIC", L"Тип паспорта:", WS_VISIBLE | WS_CHILD | SS_RIGHT, left, top, labelW, editH, m_hWnd, (HMENU)ID_COMMIT_PASSTYPE_LABEL, g_hInstance, nullptr);
-                m_hCommitPassTypeCombo = CreateWindowExW(0, L"COMBOBOX", L"", WS_VISIBLE | WS_CHILD | WS_TABSTOP | CBS_DROPDOWNLIST | CBS_HASSTRINGS, left + labelW + 5, top, editW, editH + 100, m_hWnd, (HMENU)ID_COMMIT_PASSTYPE_COMBO, g_hInstance, nullptr);
+                m_hCommitPassTypeLabel = CreateWindowExW(0, L"STATIC", L"Тип паспорта:", 
+                    WS_VISIBLE | WS_CHILD | SS_RIGHT, left, top, labelW, editH, m_hWnd, (HMENU)ID_COMMIT_PASSTYPE_LABEL, g_hInstance, nullptr);
+                m_hCommitPassTypeCombo = CreateWindowExW(0, L"COMBOBOX", L"", 
+                    WS_VISIBLE | WS_CHILD | WS_TABSTOP | CBS_DROPDOWNLIST | CBS_HASSTRINGS, left + labelW + 5, 
+                    top, editW, editH + 100, m_hWnd, (HMENU)ID_COMMIT_PASSTYPE_COMBO, g_hInstance, nullptr);
+
                 SendMessageW(m_hCommitPassTypeCombo, CB_ADDSTRING, 0, (LPARAM)L"Паспорт РФ");
                 SendMessageW(m_hCommitPassTypeCombo, CB_ADDSTRING, 0, (LPARAM)L"Загранпаспорт");
                 SendMessageW(m_hCommitPassTypeCombo, CB_SETCURSEL, 0, 0);
                 top += rowH;
 
-                m_hCommitPassSeriesLabel = CreateWindowExW(0, L"STATIC", L"Серия:", WS_VISIBLE | WS_CHILD | SS_RIGHT, left, top, labelW, editH, m_hWnd, (HMENU)ID_COMMIT_PASSSERIES_LABEL, g_hInstance, nullptr);
-                m_hCommitPassSeriesEdit = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_VISIBLE | WS_CHILD | WS_TABSTOP | ES_AUTOHSCROLL | ES_NUMBER, left + labelW + 5, top, editW / 3, editH, m_hWnd, (HMENU)ID_COMMIT_PASSSERIES_EDIT, g_hInstance, nullptr);
+                m_hCommitPassSeriesLabel = CreateWindowExW(0, L"STATIC", L"Серия:", 
+                    WS_VISIBLE | WS_CHILD | SS_RIGHT, left, top, labelW, editH, m_hWnd, (HMENU)ID_COMMIT_PASSSERIES_LABEL, g_hInstance, nullptr);
+                m_hCommitPassSeriesEdit = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", 
+                    WS_VISIBLE | WS_CHILD | WS_TABSTOP | ES_AUTOHSCROLL | ES_NUMBER, left + labelW + 5, 
+                    top, editW / 3, editH, m_hWnd, (HMENU)ID_COMMIT_PASSSERIES_EDIT, g_hInstance, nullptr);
                 SubclassEditForEnterNavigation(m_hCommitPassSeriesEdit);
                 top += rowH;
 
-                m_hCommitPassNumberLabel = CreateWindowExW(0, L"STATIC", L"Номер:", WS_VISIBLE | WS_CHILD | SS_RIGHT, left, top, labelW, editH, m_hWnd, (HMENU)ID_COMMIT_PASSNUMBER_LABEL, g_hInstance, nullptr);
-                m_hCommitPassNumberEdit = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_VISIBLE | WS_CHILD | WS_TABSTOP | ES_AUTOHSCROLL | ES_NUMBER, left + labelW + 5, top, editW / 2, editH, m_hWnd, (HMENU)ID_COMMIT_PASSNUMBER_EDIT, g_hInstance, nullptr);
+                m_hCommitPassNumberLabel = CreateWindowExW(0, L"STATIC", L"Номер:", 
+                    WS_VISIBLE | WS_CHILD | SS_RIGHT, left, top, labelW, editH, m_hWnd, (HMENU)ID_COMMIT_PASSNUMBER_LABEL, g_hInstance, nullptr);
+                m_hCommitPassNumberEdit = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", 
+                    WS_VISIBLE | WS_CHILD | WS_TABSTOP | ES_AUTOHSCROLL | ES_NUMBER, left + labelW + 5, 
+                    top, editW / 2, editH, m_hWnd, (HMENU)ID_COMMIT_PASSNUMBER_EDIT, g_hInstance, nullptr);
                 SubclassEditForEnterNavigation(m_hCommitPassNumberEdit);
                 top += rowH;
 
-                m_hCommitPhoneLabel = CreateWindowExW(0, L"STATIC", L"Телефон:", WS_VISIBLE | WS_CHILD | SS_RIGHT, left, top, labelW, editH, m_hWnd, (HMENU)ID_COMMIT_PHONE_LABEL, g_hInstance, nullptr);
-                m_hCommitPhoneEdit = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_VISIBLE | WS_CHILD | WS_TABSTOP | ES_AUTOHSCROLL, left + labelW + 5, top, editW, editH, m_hWnd, (HMENU)ID_COMMIT_PHONE_EDIT, g_hInstance, nullptr);
+                m_hCommitPhoneLabel = CreateWindowExW(0, L"STATIC", L"Телефон:", 
+                    WS_VISIBLE | WS_CHILD | SS_RIGHT, left, top, labelW, editH, m_hWnd, (HMENU)ID_COMMIT_PHONE_LABEL, g_hInstance, nullptr);
+                m_hCommitPhoneEdit = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", 
+                    WS_VISIBLE | WS_CHILD | WS_TABSTOP | ES_AUTOHSCROLL, left + labelW + 5, 
+                    top, editW, editH, m_hWnd, (HMENU)ID_COMMIT_PHONE_EDIT, g_hInstance, nullptr);
                 SubclassEditForEnterNavigation(m_hCommitPhoneEdit);
                 top += rowH;
 
-                m_hCommitAddressLabel = CreateWindowExW(0, L"STATIC", L"Адрес:", WS_VISIBLE | WS_CHILD | SS_RIGHT, left, top, labelW, editH, m_hWnd, (HMENU)ID_COMMIT_ADDRESS_LABEL, g_hInstance, nullptr);
-                m_hCommitAddressEdit = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_VISIBLE | WS_CHILD | WS_TABSTOP | ES_AUTOHSCROLL, left + labelW + 5, top, editW, editH, m_hWnd, (HMENU)ID_COMMIT_ADDRESS_EDIT, g_hInstance, nullptr);
+                m_hCommitAddressLabel = CreateWindowExW(0, L"STATIC", L"Адрес:", 
+                    WS_VISIBLE | WS_CHILD | SS_RIGHT, left, top, labelW, editH, m_hWnd, (HMENU)ID_COMMIT_ADDRESS_LABEL, g_hInstance, nullptr);
+                m_hCommitAddressEdit = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", 
+                    WS_VISIBLE | WS_CHILD | WS_TABSTOP | ES_AUTOHSCROLL, left + labelW + 5, 
+                    top, editW, editH, m_hWnd, (HMENU)ID_COMMIT_ADDRESS_EDIT, g_hInstance, nullptr);
                 SubclassEditForEnterNavigation(m_hCommitAddressEdit);
+                top += rowH;
+
+                // ================================================================
+                // НОВОЕ ПОЛЕ: ИНН КОМИТЕНТА
+                // ================================================================
+                // Поле ИНН добавлено в форму регистрации нового комитента
+                // (очередь "В первый раз"). Ограничения:
+                //   1. Стиль ES_NUMBER на уровне ОС запрещает ввод букв
+                //      и специальных символов — допускаются только цифры.
+                //   2. EM_SETLIMITTEXT(12) ограничивает длину ровно
+                //      12 символами (стандартная длина ИНН физлица).
+                //   3. При нажатии "Сохранить данные" выполняется
+                //      дополнительная серверная валидация в onCommitSave():
+                //      если поле заполнено, оно должно содержать ровно 12 цифр.
+                //      Пустое поле допустимо (ИНН необязателен).
+                // ================================================================
+                m_hCommitInnLabel = CreateWindowExW(0, L"STATIC", L"ИНН:",
+                    WS_VISIBLE | WS_CHILD | SS_RIGHT, left, top, labelW, editH,
+                    m_hWnd, (HMENU)ID_COMMIT_INN_LABEL, g_hInstance, nullptr);
+                SendMessageW(m_hCommitInnLabel, WM_SETFONT, (WPARAM)m_hFont, TRUE);
+                m_hCommitInnEdit = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"",
+                    WS_VISIBLE | WS_CHILD | WS_TABSTOP | ES_AUTOHSCROLL | ES_NUMBER,
+                    left + labelW + 5, top, editW / 2, editH,
+                    m_hWnd, (HMENU)ID_COMMIT_INN_EDIT, g_hInstance, nullptr);
+                SendMessageW(m_hCommitInnEdit, WM_SETFONT, (WPARAM)m_hFont, TRUE);
+                // Ограничение: максимум 12 символов (12 цифр ИНН)
+                SendMessageW(m_hCommitInnEdit, EM_SETLIMITTEXT, 12, 0);
+                // Навигация по Enter — переход к следующему полю
+                SubclassEditForEnterNavigation(m_hCommitInnEdit);
+                g_logger.info(L"createItemInputControls: INN field created (ES_NUMBER, maxLen=12)");
                 top += rowH + 5;
 
-                m_hCommitSaveBtn = CreateWindowExW(0, L"BUTTON", L"Сохранить данные", WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON, left, top, 220, 35, m_hWnd, (HMENU)ID_COMMIT_SAVE_BTN, g_hInstance, nullptr);
-                m_hCommitCancelBtn = CreateWindowExW(0, L"BUTTON", L"Отменить", WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON, left + 230, top, 150, 35, m_hWnd, (HMENU)ID_COMMIT_CANCEL_BTN, g_hInstance, nullptr);
+                m_hCommitSaveBtn = CreateWindowExW(0, L"BUTTON", L"Сохранить данные", 
+                    WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON, left, top, 220, 35, m_hWnd, (HMENU)ID_COMMIT_SAVE_BTN, g_hInstance, nullptr);
+                m_hCommitCancelBtn = CreateWindowExW(0, L"BUTTON", L"Отменить", 
+                    WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON, left + 230, top, 150, 35, m_hWnd, (HMENU)ID_COMMIT_CANCEL_BTN, g_hInstance, nullptr);
                 top += 50;
             }
 
@@ -1172,11 +1258,7 @@ private:
         
         m_hItemTotalStoreAmountLabel = CreateWindowExW(0, L"STATIC", L"Прибыль магазина: 0", 
             WS_VISIBLE | WS_CHILD | SS_LEFT, left + 320, top, 300, 30, m_hWnd, (HMENU)ID_ITEM_TOTAL_STORE_AMOUNT, g_hInstance, nullptr);
-        // =====================================================================
-        // ИСПРАВЛЕНИЕ: каждая группа кнопок теперь на ОТДЕЛЬНОЙ строке.
-        // Это устраняет пересечение меток выплат комитенту с кнопками
-        // «Удалить строку», «Отмена», именем товароведа и суммой за сутки.
-        // =====================================================================
+        
         top += 30;  // ← переход на новую строку после выплат комитенту
 
         // Строка 2: «Редактировать» + «Удалить строку» — строго под «Выплата комитенту»
@@ -1222,23 +1304,18 @@ private:
         m_hItemCancelBtn = CreateWindowExW(0, L"BUTTON", L"Отменить", WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON, left + 200, top, 180, 40, m_hWnd, (HMENU)ID_ITEM_CANCEL_BTN, g_hInstance, nullptr);
         m_hItemBackBtn = CreateWindowExW(0, L"BUTTON", L"Назад", WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON, left + 400, top, 120, 40, m_hWnd, (HMENU)ID_ITEM_BACK_BTN, g_hInstance, nullptr);
 
-        if (!m_hDeleteTicketBtn) {
-            m_hDeleteTicketBtn = CreateWindowExW(0, L"BUTTON", L"Удалить (не пришёл)", WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON, left, top + 45, 180, 40, m_hWnd, (HMENU)ID_DELETE_TICKET_BTN, g_hInstance, nullptr);
-        }
-        else {
-            SetWindowPos(m_hDeleteTicketBtn, NULL, left, top + 45, 180, 40, SWP_NOZORDER);
-        }
+        m_hDeleteTicketBtn = CreateWindowExW(0, L"BUTTON", L"Удалить (не пришёл)",
+            WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON,
+            left, top + 45, 180, 40, m_hWnd,
+            (HMENU)ID_DELETE_TICKET_BTN, g_hInstance, nullptr);
+        EnableWindow(m_hDeleteTicketBtn, FALSE);   // сразу выключено до истечения 2-х минут
 
-        // =====================================================================
-        // ИСПРАВЛЕНИЕ: новые элементы добавлены в массив scrollables,
-        // чтобы они корректно прокручивались вместе с остальными контролами.
-        // =====================================================================
         HWND scrollables[] = {
             m_hCommitBlockTitle, m_hCommitLastNameLabel, m_hCommitLastNameEdit, m_hCommitFirstNameLabel, m_hCommitFirstNameEdit,
             m_hCommitMiddleNameLabel, m_hCommitMiddleNameEdit, m_hCommitBirthDateLabel, m_hCommitBirthDateEdit,
             m_hCommitPassTypeLabel, m_hCommitPassTypeCombo, m_hCommitPassSeriesLabel, m_hCommitPassSeriesEdit,
             m_hCommitPassNumberLabel, m_hCommitPassNumberEdit, m_hCommitPhoneLabel, m_hCommitPhoneEdit,
-            m_hCommitAddressLabel, m_hCommitAddressEdit, m_hCommitSaveBtn, m_hCommitCancelBtn,
+            m_hCommitAddressLabel, m_hCommitAddressEdit, m_hCommitInnLabel, m_hCommitInnEdit, m_hCommitSaveBtn, m_hCommitCancelBtn,
             m_hCommitFioLabel, m_hCommitFioValue, m_hCommitIdLabel, m_hCommitIdValue,
             m_hCommitPhoneDisplayLabel, m_hCommitPhoneDisplayValue, m_hCommitBirthDateDisplayLabel, m_hCommitBirthDateDisplayValue,
             m_hTitle, m_hLabelDate, m_hLabelNumber, m_hLabelDesc, m_hLabelPrice, m_hLabelQty, m_hLabelCondition, m_hLabelNote,
@@ -1254,11 +1331,6 @@ private:
         g_logger.info(L"createItemInputControls: finished, rightContentHeight=" + std::to_wstring(m_rightContentHeight));
     }
 
-    // =============================================================================
-    // ИСПРАВЛЕНИЕ: новые элементы добавлены в showItemInputControls,
-    // чтобы они отображались/скрывались вместе с остальными контролами
-    // НЕЗАВИСИМО от типа очереди.
-    // =============================================================================
     void showItemInputControls(bool show) {
         int flag = show ? SW_SHOW : SW_HIDE;
         HWND controls[] = {
@@ -1502,17 +1574,74 @@ private:
     void onCommitSave() {
         g_logger.info(L"onCommitSave: started");
         wchar_t buf[256];
-        GetWindowTextW(m_hCommitLastNameEdit, buf, 256); std::wstring lastName = buf;
-        GetWindowTextW(m_hCommitFirstNameEdit, buf, 256); std::wstring firstName = buf;
-        GetWindowTextW(m_hCommitMiddleNameEdit, buf, 256); std::wstring middleName = buf;
-        GetWindowTextW(m_hCommitBirthDateEdit, buf, 256); std::wstring birthDate = buf;
-        GetWindowTextW(m_hCommitPassSeriesEdit, buf, 256); std::wstring passSeries = buf;
-        GetWindowTextW(m_hCommitPassNumberEdit, buf, 256); std::wstring passNumber = buf;
-        GetWindowTextW(m_hCommitPhoneEdit, buf, 256); std::wstring phone = buf;
-        GetWindowTextW(m_hCommitAddressEdit, buf, 256); std::wstring address = buf;
+        GetWindowTextW(m_hCommitLastNameEdit, buf, 256); 
+        std::wstring lastName = buf;
+        GetWindowTextW(m_hCommitFirstNameEdit, buf, 256); 
+        std::wstring firstName = buf;
+        GetWindowTextW(m_hCommitMiddleNameEdit, buf, 256); 
+        std::wstring middleName = buf;
+        GetWindowTextW(m_hCommitBirthDateEdit, buf, 256); 
+        std::wstring birthDate = buf;
+        GetWindowTextW(m_hCommitPassSeriesEdit, buf, 256); 
+        std::wstring passSeries = buf;
+        GetWindowTextW(m_hCommitPassNumberEdit, buf, 256); 
+        std::wstring passNumber = buf;
+        GetWindowTextW(m_hCommitPhoneEdit, buf, 256); 
+        std::wstring phone = buf;
+        GetWindowTextW(m_hCommitAddressEdit, buf, 256); 
+        std::wstring address = buf;
 
-        if (lastName.empty() || firstName.empty()) { MessageBoxW(m_hWnd, L"Заполните Фамилию и Имя", L"Ошибка", MB_OK); return; }
-        if (address.empty()) { MessageBoxW(m_hWnd, L"Заполните адрес проживания", L"Ошибка", MB_OK); return; }
+        // === ЧТЕНИЕ ПОЛЯ ИНН ===
+        // Буфер 256 символов достаточен для 12 цифр ИНН.
+        // Проверка возврата GetWindowTextW: если окно невалидно,
+        // возвращаем 0 и обрабатываем как пустую строку.
+        std::wstring inn;
+        if (m_hCommitInnEdit && IsWindow(m_hCommitInnEdit)) {
+            int charsRead = GetWindowTextW(m_hCommitInnEdit, buf, 256);
+            if (charsRead > 0) {
+                inn = buf;
+            }
+            else if (charsRead == 0) {
+                DWORD lastErr = GetLastError();
+                if (lastErr != ERROR_SUCCESS) {
+                    g_logger.error(L"onCommitSave: GetWindowTextW(m_hCommitInnEdit) failed, err="
+                        + std::to_wstring(lastErr));
+                }
+                inn.clear();
+            }
+        }
+        else {
+            g_logger.warning(L"onCommitSave: m_hCommitInnEdit is null or invalid window, INN treated as empty");
+            inn.clear();
+        }
+        // === ВАЛИДАЦИЯ ИНН ===
+        // Извлекаем только цифры (защита от программной вставки).
+        // Если поле не пустое и цифр не ровно 12 — ошибка.
+        // Пустое поле допустимо (ИНН необязателен для физлица).
+        std::wstring innDigits = WorkerPhoneUtils::extractDigits(inn);
+        if (!innDigits.empty() && innDigits.length() != 12) {
+            g_logger.warning(L"onCommitSave: INN validation FAILED - got "
+                + std::to_wstring(innDigits.length()) + L" digits, expected 12. Raw='" + inn + L"'");
+            MessageBoxW(m_hWnd,
+                L"ИНН должен содержать ровно 12 цифр.\n"
+                L"Буквы и специальные символы не допускаются.",
+                L"Ошибка ИНН", MB_OK | MB_ICONWARNING);
+            if (m_hCommitInnEdit && IsWindow(m_hCommitInnEdit)) {
+                SetFocus(m_hCommitInnEdit);
+            }
+            return;
+        }
+        g_logger.info(L"onCommitSave: INN validation passed, innDigits='"
+            + innDigits + L"' (length=" + std::to_wstring(innDigits.length()) + L")");
+
+        if (lastName.empty() || firstName.empty()) { 
+            MessageBoxW(m_hWnd, L"Заполните Фамилию и Имя", L"Ошибка", MB_OK); 
+            return; 
+        }
+        if (address.empty()) { 
+            MessageBoxW(m_hWnd, L"Заполните адрес проживания", L"Ошибка", MB_OK); 
+            return; 
+        }
 
         std::wstring normalizedPhone = WorkerPhoneUtils::normalizePhone(phone);
         if (normalizedPhone.empty()) {
@@ -1539,6 +1668,7 @@ private:
         request["passport_number"] = wstring_to_utf8(passNumber);
         request["phone"] = wstring_to_utf8(normalizedPhone);
         request["address"] = wstring_to_utf8(address);
+        request["inn"] = wstring_to_utf8(innDigits); //Если ИНН не заполнен, передаётся пустая строка. Сервер валидирует повторно (12 цифр или пусто).
 
         std::wstring authToken = g_authManager.getAuthToken();
         HWND hWndCopy = m_hWnd;
@@ -1605,6 +1735,12 @@ private:
         SetWindowTextW(m_hCommitMiddleNameEdit, L""); SetWindowTextW(m_hCommitBirthDateEdit, L"");
         SetWindowTextW(m_hCommitPassSeriesEdit, L""); SetWindowTextW(m_hCommitPassNumberEdit, L"");
         SetWindowTextW(m_hCommitPhoneEdit, L""); SetWindowTextW(m_hCommitAddressEdit, L"");
+        // === ОЧИСТКА ПОЛЯ ИНН ПРИ ОТМЕНЕ ===
+        if (m_hCommitInnEdit && IsWindow(m_hCommitInnEdit)) {
+            SetWindowTextW(m_hCommitInnEdit, L"");
+            g_logger.info(L"onCommitCancel: INN field cleared");
+        }
+
     }
 
     void onItemSave() {
@@ -1659,12 +1795,10 @@ private:
                     if (response->contains("appendix_number") && (*response)["appendix_number"].is_number_integer()) {
                         pRes->appendixNumber = (*response)["appendix_number"].get<long long>();
                     }
-                    // =====================================================================
-                    // ИСПРАВЛЕНИЕ (2026-10-13): сохраняем массив созданных items
-                    // с их id и barcode из ответа сервера. Это необходимо для
-                    // обогащения m_receiptSnapshot.items реальными id перед
-                    // печатью ценников через PriceTagPrinter.
-                    // =====================================================================
+                    
+                    // сохраняем массив созданных items
+                    // с их id и barcode из ответа сервера. 
+                    
                     if (response->contains("items") && (*response)["items"].is_array()) {
                         pRes->createdItems = (*response)["items"];
                         g_logger.info(L"onItemSave thread: received " +
@@ -1744,16 +1878,8 @@ private:
 
     void printReceiptForServedClient(int clientId) {
         if (clientId <= 0) return;
-
-        // =====================================================================
-        // ИСПРАВЛЕНИЕ: Используем m_receiptSnapshot (член класса), а не
-        // локальную переменную. Если snapshot заполнен в WM_APP+3 из
-        // локальных данных — запрос к серверу НЕ выполняется, и все поля
-        // товаров (id, description, barcode) будут корректно переданы
-        // в PriceTagPrinter для генерации штрих-кодов.
-        // Fallback на сервер сохраняется на случай, если snapshot невалиден
-        // (например, при восстановлении сессии или повторной печати).
-        // =====================================================================
+        // Используем m_receiptSnapshot (член класса), а не
+        // локальную переменную. 
         ReceiptSnapshot snap;
         {
             std::lock_guard<std::mutex> lock(m_receiptSnapshotMutex);
@@ -2245,24 +2371,7 @@ private:
             pThis->m_isSaving = false;
             EnableWindow(pThis->m_hItemSaveBtn, TRUE);
             if (res->success) {
-                // =====================================================================
-                // ИСПРАВЛЕНИЕ (2026-10-13): Заполняем m_receiptSnapshot из ЛОКАЛЬНЫХ
-                // данных, но ОБОГАЩАЕМ позиции реальными id из серверного ответа
-                // res->createdItems. Это устраняет корень ошибки:
-                //   PriceTagPrinter: itemId is invalid, barcode cannot be generated
-                //
-                // Логика обогащения:
-                //   - m_tempItems содержит позиции в порядке их добавления пользователем.
-                //   - Сервер возвращает createdItems в том же порядке (ORDER BY item_number ASC, id ASC),
-                //     что соответствует порядку добавления.
-                //   - Для каждой позиции m_tempItems[i] копируем id из createdItems[i].
-                //   - Если массивы разной длины (защита от рассинхронизации) —
-                //     обогащаем только совпадающие по индексу позиции.
-                //
-                // Потокобезопасность: m_receiptSnapshot защищён m_receiptSnapshotMutex.
-                // m_tempItems в этот момент ещё не очищен и доступен только в UI-потоке.
-                // Гонка исключена.
-                // =====================================================================
+                
                 {
                     std::lock_guard<std::mutex> lock(pThis->m_receiptSnapshotMutex);
                     pThis->m_receiptSnapshot = ReceiptSnapshot{};
@@ -2273,9 +2382,7 @@ private:
                     // Копируем товары из m_tempItems в snapshot
                     pThis->m_receiptSnapshot.items = pThis->m_tempItems;
 
-                    // =================================================================
-                    // ИСПРАВЛЕНИЕ: обогащаем каждую позицию реальным id с сервера
-                    // =================================================================
+                    // обогащаем каждую позицию id с сервера
                     const size_t createdCount = res->createdItems.is_array() ? res->createdItems.size() : 0;
                     size_t enrichedCount = 0;
                     for (size_t i = 0; i < pThis->m_receiptSnapshot.items.size(); ++i) {
@@ -2337,7 +2444,7 @@ private:
                         L" to " + std::to_wstring(newAmount) + L" (added " + std::to_wstring(res->itemsTotal) + L")");
                 }
                 pThis->updateDailyAmountDisplay();
-                // ПЕЧАТЬ ЧЕКА И ЦЕННИКОВ — теперь printReceiptForServedClient использует
+                // ПЕЧАТЬ ЧЕКА И ЦЕННИКОВ — printReceiptForServedClient использует
                 // заполненный и обогащённый m_receiptSnapshot
                 pThis->printReceiptForServedClient(pThis->m_currentClientId);
                 // Очищаем m_tempItems ПОСЛЕ того, как snapshot уже скопировал и обогатил данные
@@ -2523,9 +2630,18 @@ private:
                 }
                 return 0;
             }
-            if (id == ID_ITEM_ADD_BTN && code == BN_CLICKED) { pThis->onItemAdd(); return 0; }
-            if (id == ID_ITEM_SAVE_BTN && code == BN_CLICKED) { pThis->onItemSave(); return 0; }
-            if (id == ID_ITEM_CANCEL_BTN && code == BN_CLICKED) { pThis->onItemCancel(); return 0; }
+            if (id == ID_ITEM_ADD_BTN && code == BN_CLICKED) { 
+                pThis->onItemAdd(); 
+                return 0; 
+            }
+            if (id == ID_ITEM_SAVE_BTN && code == BN_CLICKED) { 
+                pThis->onItemSave(); 
+                return 0; 
+            }
+            if (id == ID_ITEM_CANCEL_BTN && code == BN_CLICKED) { 
+                pThis->onItemCancel(); 
+                return 0; 
+            }
             if (id == ID_ITEM_BACK_BTN && code == BN_CLICKED) {
                 if (pThis->hasCurrentAcceptedTicket()) {
                     MessageBoxW(pThis->m_hWnd, L"Нельзя вернуться до завершения талона.", L"Внимание", MB_OK); return 0;
@@ -2537,18 +2653,43 @@ private:
                 }
                 return 0;
             }
-            if (id == ID_ITEM_EDIT_RECORD_BTN && code == BN_CLICKED) { pThis->onEditRecord(); return 0; }
-            if (id == ID_DELETE_ROW_BTN && code == BN_CLICKED) { pThis->onDeleteRow(); return 0; }
-            if (id == ID_ITEM_CANCEL_INPUT_BTN && code == BN_CLICKED) { pThis->onCancelInput(); return 0; }
-            if (id == ID_COMMIT_SAVE_BTN && code == BN_CLICKED) { pThis->onCommitSave(); return 0; }
-            if (id == ID_COMMIT_CANCEL_BTN && code == BN_CLICKED) { pThis->onCommitCancel(); return 0; }
+            if (id == ID_ITEM_EDIT_RECORD_BTN && code == BN_CLICKED) { 
+                pThis->onEditRecord(); 
+                return 0; 
+            }
+            if (id == ID_DELETE_ROW_BTN && code == BN_CLICKED) { 
+                pThis->onDeleteRow(); 
+                return 0; 
+            }
+            if (id == ID_ITEM_CANCEL_INPUT_BTN && code == BN_CLICKED) { 
+                pThis->onCancelInput(); 
+                return 0; 
+            }
+            if (id == ID_COMMIT_SAVE_BTN && code == BN_CLICKED) { 
+                pThis->onCommitSave(); 
+                return 0; 
+            }
+            if (id == ID_COMMIT_CANCEL_BTN && code == BN_CLICKED) { 
+                pThis->onCommitCancel(); 
+                return 0; 
+            }
             if (code == BN_CLICKED) {
                 switch (id) {
-                case 1: pThis->onAccept(); break;
-                case 2: pThis->onServe(); break;
-                case 3: DestroyWindow(pThis->m_hWnd); break;
-                case ID_DELETE_TICKET_BTN: pThis->onDeleteTicket(); break;
-                case ID_SEARCH_CLIENT_BTN: pThis->onSearchClient(); break;
+                    case 1: 
+                        pThis->onAccept(); 
+                        break;
+                    case 2: 
+                        pThis->onServe(); 
+                        break;
+                    case 3: 
+                        DestroyWindow(pThis->m_hWnd); 
+                        break;
+                    case ID_DELETE_TICKET_BTN: 
+                        pThis->onDeleteTicket(); 
+                        break;
+                    case ID_SEARCH_CLIENT_BTN: 
+                        pThis->onSearchClient(); 
+                        break;
                 }
                 return 0;
             }
@@ -2574,11 +2715,16 @@ private:
     void createControls() {
         RECT rc; GetClientRect(m_hWnd, &rc);
         int width = rc.right - rc.left, height = rc.bottom - rc.top;
-        m_hFont = CreateFontW(24, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Arial");
-        m_hSmallFont = CreateFontW(18, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Arial");
+        m_hFont = CreateFontW(24, 0, 0, 0, 
+            FW_BOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, 
+            CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Arial");
+        m_hSmallFont = CreateFontW(18, 0, 0, 0, 
+            FW_BOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, 
+            CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Arial");
         m_hBrush = CreateSolidBrush(RGB(240, 240, 240));
 
-        m_hComboQueue = CreateWindowExW(0, L"COMBOBOX", L"", WS_VISIBLE | WS_CHILD | CBS_DROPDOWNLIST | CBS_HASSTRINGS, 20, 10, 200, 200, m_hWnd, (HMENU)200, g_hInstance, nullptr);
+        m_hComboQueue = CreateWindowExW(0, L"COMBOBOX", L"", 
+            WS_VISIBLE | WS_CHILD | CBS_DROPDOWNLIST | CBS_HASSTRINGS, 20, 10, 200, 200, m_hWnd, (HMENU)200, g_hInstance, nullptr);
         SendMessageW(m_hComboQueue, WM_SETFONT, (WPARAM)m_hFont, TRUE);
 
         struct QueueTypeEntry { const wchar_t* displayName; const wchar_t* id; };
@@ -2597,17 +2743,23 @@ private:
         int leftListWidth = (width * 25) / 100;
         if (leftListWidth < 200) leftListWidth = 200;
 
-        m_hListBox = CreateWindowExW(WS_EX_CLIENTEDGE, L"LISTBOX", L"", WS_VISIBLE | WS_CHILD | WS_VSCROLL | WS_HSCROLL | LBS_NOTIFY, 20, 60, leftListWidth - 40, height - 190, m_hWnd, (HMENU)100, g_hInstance, nullptr);
+        m_hListBox = CreateWindowExW(WS_EX_CLIENTEDGE, L"LISTBOX", L"", 
+            WS_VISIBLE | WS_CHILD | WS_VSCROLL | WS_HSCROLL | LBS_NOTIFY, 20, 60, leftListWidth - 40, height - 190, m_hWnd, (HMENU)100, g_hInstance, nullptr);
         SendMessageW(m_hListBox, WM_SETFONT, (WPARAM)m_hFont, TRUE);
 
-        m_hStatusLabel = CreateWindowExW(0, L"STATIC", L"Ожидают: 0", WS_VISIBLE | WS_CHILD | SS_CENTER, 20, height - 120, leftListWidth - 40, 30, m_hWnd, (HMENU)101, g_hInstance, nullptr);
+        m_hStatusLabel = CreateWindowExW(0, L"STATIC", L"Ожидают: 0", 
+            WS_VISIBLE | WS_CHILD | SS_CENTER, 20, height - 120, leftListWidth - 40, 30, m_hWnd, (HMENU)101, g_hInstance, nullptr);
 
         int btnW = (leftListWidth - 40 - 10) / 2;
-        m_hAcceptBtn = CreateWindowExW(0, L"BUTTON", L"Принять", WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON, 20, height - 80, btnW, 50, m_hWnd, (HMENU)1, g_hInstance, nullptr);
-        m_hServeBtn = CreateWindowExW(0, L"BUTTON", L"Обслужен (Следующий)", WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON, 20 + btnW + 10, height - 80, btnW, 50, m_hWnd, (HMENU)2, g_hInstance, nullptr);
+        m_hAcceptBtn = CreateWindowExW(0, L"BUTTON", L"Принять", 
+            WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON, 20, height - 80, btnW, 50, m_hWnd, (HMENU)1, g_hInstance, nullptr);
+        m_hServeBtn = CreateWindowExW(0, L"BUTTON", L"Обслужен (Следующий)", 
+            WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON, 20 + btnW + 10, height - 80, btnW, 50, m_hWnd, (HMENU)2, g_hInstance, nullptr);
 
-        m_hSearchClientBtn = CreateWindowExW(0, L"BUTTON", L"Поиск комитента", WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON, width - 320, 10, 180, 40, m_hWnd, (HMENU)ID_SEARCH_CLIENT_BTN, g_hInstance, nullptr);
-        HWND hCloseBtn = CreateWindowExW(0, L"BUTTON", L"Закрыть", WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON, width - 120, 10, 100, 40, m_hWnd, (HMENU)3, g_hInstance, nullptr);
+        m_hSearchClientBtn = CreateWindowExW(0, L"BUTTON", L"Поиск комитента", 
+            WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON, width - 320, 10, 180, 40, m_hWnd, (HMENU)ID_SEARCH_CLIENT_BTN, g_hInstance, nullptr);
+        HWND hCloseBtn = CreateWindowExW(0, L"BUTTON", L"Закрыть", 
+            WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON, width - 120, 10, 100, 40, m_hWnd, (HMENU)3, g_hInstance, nullptr);
 
         int rightStart = leftListWidth + 20, rightWidth = width - rightStart - 20; if (rightWidth < 400) rightWidth = 400;
         createItemInputControls(rightStart, 80, rightWidth);
@@ -2638,7 +2790,8 @@ public:
         m_hCommitBirthDateEdit(nullptr), m_hCommitPassTypeLabel(nullptr), m_hCommitPassTypeCombo(nullptr),
         m_hCommitPassSeriesLabel(nullptr), m_hCommitPassSeriesEdit(nullptr), m_hCommitPassNumberLabel(nullptr),
         m_hCommitPassNumberEdit(nullptr), m_hCommitPhoneLabel(nullptr), m_hCommitPhoneEdit(nullptr),
-        m_hCommitAddressLabel(nullptr), m_hCommitAddressEdit(nullptr), m_hCommitSaveBtn(nullptr),
+        m_hCommitAddressLabel(nullptr), m_hCommitAddressEdit(nullptr), m_hCommitInnLabel(nullptr), 
+        m_hCommitInnEdit(nullptr), m_hCommitSaveBtn(nullptr),
         m_hCommitCancelBtn(nullptr), m_hCommitFioLabel(nullptr), m_hCommitFioValue(nullptr),
         m_hCommitIdLabel(nullptr), m_hCommitIdValue(nullptr), m_hCommitPhoneDisplayLabel(nullptr),
         m_hCommitPhoneDisplayValue(nullptr), m_hCommitBirthDateDisplayLabel(nullptr),

@@ -124,30 +124,61 @@ private:
     static constexpr const wchar_t* CLASS_NAME = L"RegistrationWindowClass";
 
     void createFontsAndBrushes() {
-        m_hFontTitle = CreateFontW(48, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Arial");
-        m_hFontButton = CreateFontW(26, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Arial");
-        m_hFontLabel = CreateFontW(20, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Arial");
-        m_hFontEdit = CreateFontW(20, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Arial");
+        m_hFontTitle = CreateFontW(48, 0, 0, 0, 
+            FW_BOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, 
+            DEFAULT_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Arial");
+        m_hFontButton = CreateFontW(26, 0, 0, 0, 
+            FW_BOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, 
+            DEFAULT_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Arial");
+        m_hFontLabel = CreateFontW(20, 0, 0, 0, 
+            FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, 
+            DEFAULT_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Arial");
+        m_hFontEdit = CreateFontW(20, 0, 0, 0, 
+            FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, 
+            DEFAULT_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Arial");
+
         m_hGreenBrush = CreateSolidBrush(Config::PRIMARY_COLOR);
         m_hRedBrush = CreateSolidBrush(Config::BACK_BUTTON_COLOR);
         m_hWhiteBrush = CreateSolidBrush(RGB(255, 255, 255));
     }
 
     void releaseFontsAndBrushes() {
-        if (m_hFontTitle) { DeleteObject(m_hFontTitle); m_hFontTitle = nullptr; }
-        if (m_hFontButton) { DeleteObject(m_hFontButton); m_hFontButton = nullptr; }
-        if (m_hFontLabel) { DeleteObject(m_hFontLabel); m_hFontLabel = nullptr; }
-        if (m_hFontEdit) { DeleteObject(m_hFontEdit); m_hFontEdit = nullptr; }
-        if (m_hGreenBrush) { DeleteObject(m_hGreenBrush); m_hGreenBrush = nullptr; }
-        if (m_hRedBrush) { DeleteObject(m_hRedBrush); m_hRedBrush = nullptr; }
-        if (m_hWhiteBrush) { DeleteObject(m_hWhiteBrush); m_hWhiteBrush = nullptr; }
+        if (m_hFontTitle) { 
+            DeleteObject(m_hFontTitle); 
+            m_hFontTitle = nullptr; 
+        }
+        if (m_hFontButton) { 
+            DeleteObject(m_hFontButton); 
+            m_hFontButton = nullptr; 
+        }
+        if (m_hFontLabel) { 
+            DeleteObject(m_hFontLabel); 
+            m_hFontLabel = nullptr; 
+        }
+        if (m_hFontEdit) { 
+            DeleteObject(m_hFontEdit); 
+            m_hFontEdit = nullptr; 
+        }
+        if (m_hGreenBrush) { 
+            DeleteObject(m_hGreenBrush); 
+            m_hGreenBrush = nullptr; 
+        }
+        if (m_hRedBrush) { 
+            DeleteObject(m_hRedBrush); 
+            m_hRedBrush = nullptr; 
+        }
+        if (m_hWhiteBrush) { 
+            DeleteObject(m_hWhiteBrush); 
+            m_hWhiteBrush = nullptr; 
+        }
     }
 
     void createControls() {
         RECT rc; GetClientRect(m_hWnd, &rc);
         int clientWidth = rc.right - rc.left;
 
-        HWND hTitle = CreateWindowExW(0, L"STATIC", L"Регистрация клиента", WS_VISIBLE | WS_CHILD | SS_CENTER, 0, 20, clientWidth, 100, m_hWnd, (HMENU)(INT_PTR)IDC_REG_TITLE, g_hInstance, nullptr);
+        HWND hTitle = CreateWindowExW(0, L"STATIC", L"Регистрация клиента", 
+            WS_VISIBLE | WS_CHILD | SS_CENTER, 0, 20, clientWidth, 100, m_hWnd, (HMENU)(INT_PTR)IDC_REG_TITLE, g_hInstance, nullptr);
         SendMessageW(hTitle, WM_SETFONT, (WPARAM)m_hFontTitle, TRUE);
 
         const int labelWidth = 200, editWidth = 400, editHeight = 40, rowHeight = 60;
@@ -155,10 +186,15 @@ private:
         const int startY = 140;
 
         auto createLabeledEdit = [&](int idLabel, int idEdit, const wchar_t* labelText, int row, DWORD editStyle, DWORD maxLen) -> HWND {
-            HWND hLabel = CreateWindowExW(0, L"STATIC", labelText, WS_VISIBLE | WS_CHILD | SS_RIGHT, startX, startY + row * rowHeight, labelWidth, editHeight, m_hWnd, (HMENU)(INT_PTR)idLabel, g_hInstance, nullptr);
+            HWND hLabel = CreateWindowExW(0, L"STATIC", labelText, 
+                WS_VISIBLE | WS_CHILD | SS_RIGHT, startX, startY + row * rowHeight, labelWidth, editHeight, m_hWnd, (HMENU)(INT_PTR)idLabel, g_hInstance, nullptr);
             SendMessageW(hLabel, WM_SETFONT, (WPARAM)m_hFontLabel, TRUE);
-            HWND hEdit = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_VISIBLE | WS_CHILD | ES_AUTOHSCROLL | editStyle, startX + labelWidth + 20, startY + row * rowHeight, editWidth, editHeight, m_hWnd, (HMENU)(INT_PTR)idEdit, g_hInstance, nullptr);
+
+            HWND hEdit = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", 
+                WS_VISIBLE | WS_CHILD | ES_AUTOHSCROLL | editStyle, startX + labelWidth + 20, startY + row * rowHeight, 
+                editWidth, editHeight, m_hWnd, (HMENU)(INT_PTR)idEdit, g_hInstance, nullptr);
             SendMessageW(hEdit, WM_SETFONT, (WPARAM)m_hFontEdit, TRUE);
+
             SendMessageW(hEdit, EM_SETLIMITTEXT, (WPARAM)maxLen, 0);
             return hEdit;
         };
@@ -169,22 +205,27 @@ private:
         m_hMiddleNameEdit = createLabeledEdit(IDC_REG_MIDDLENAME_LABEL, IDC_REG_MIDDLENAME, L"Отчество:", 3, 0, 20);
         m_hEmailEdit = createLabeledEdit(IDC_REG_EMAIL_LABEL, IDC_REG_EMAIL, L"E-mail:", 4, 0, 30);
 
-        m_hStatusLabel = CreateWindowExW(0, L"STATIC", L"", WS_VISIBLE | WS_CHILD | SS_CENTER, startX, startY + 5 * rowHeight + 10, labelWidth + editWidth + 20, 40, m_hWnd, (HMENU)(INT_PTR)IDC_REG_STATUS, g_hInstance, nullptr);
+        m_hStatusLabel = CreateWindowExW(0, L"STATIC", L"", 
+            WS_VISIBLE | WS_CHILD | SS_CENTER, startX, startY + 5 * rowHeight + 10, labelWidth + editWidth + 20, 40, 
+            m_hWnd, (HMENU)(INT_PTR)IDC_REG_STATUS, g_hInstance, nullptr);
         SendMessageW(m_hStatusLabel, WM_SETFONT, (WPARAM)m_hFontLabel, TRUE);
 
         const int btnWidth = 300, btnY = startY + 5 * rowHeight + 20;
-        HWND hSubmitBtn = CreateWindowExW(0, L"BUTTON", L"Зарегистрировать", WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON | BS_NOTIFY, startX, btnY, btnWidth, Config::BUTTON_HEIGHT, m_hWnd, (HMENU)(INT_PTR)IDC_REG_SUBMIT, g_hInstance, nullptr);
+        HWND hSubmitBtn = CreateWindowExW(0, L"BUTTON", L"Зарегистрировать", 
+            WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON | BS_NOTIFY, startX, btnY, btnWidth, Config::BUTTON_HEIGHT, 
+            m_hWnd, (HMENU)(INT_PTR)IDC_REG_SUBMIT, g_hInstance, nullptr);
         m_buttons.push_back(hSubmitBtn);
-        HWND hBackBtn = CreateWindowExW(0, L"BUTTON", L"Назад", WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON | BS_NOTIFY, startX + labelWidth + editWidth + 20 - btnWidth, btnY, btnWidth, Config::BUTTON_HEIGHT, m_hWnd, (HMENU)(INT_PTR)IDC_REG_BACK, g_hInstance, nullptr);
+        HWND hBackBtn = CreateWindowExW(0, L"BUTTON", L"Назад", 
+            WS_VISIBLE | WS_CHILD | BS_PUSHBUTTON | BS_NOTIFY, startX + labelWidth + editWidth + 20 - btnWidth, btnY, btnWidth, Config::BUTTON_HEIGHT, 
+            m_hWnd, (HMENU)(INT_PTR)IDC_REG_BACK, g_hInstance, nullptr);
+
         m_buttons.push_back(hBackBtn);
         m_hCloseBtn = hBackBtn;
 
         for (HWND btn : m_buttons) SendMessageW(btn, WM_SETFONT, (WPARAM)m_hFontButton, TRUE);
     }
 
-    // -------------------------------------------------------------------------
     // Вспомогательный метод для установки токенов в AuthManager
-    // -------------------------------------------------------------------------
     void setAuthTokensFromResponse(const json& response) {
         if (!response.contains("access_token") || !response["access_token"].is_string()) {
             g_logger.error(L"[setAuthTokensFromResponse] access_token missing in response");
@@ -202,16 +243,18 @@ private:
         std::int64_t expiresAt = std::chrono::duration_cast<std::chrono::seconds>(
             now.time_since_epoch()).count() + 3600;
 
-        // ✅ Используем публичный метод вместо прямого доступа к приватным членам
+        // Используем публичный метод вместо прямого доступа к приватным членам
         g_authManager.setAuthTokens(accessToken, refreshToken, expiresAt,
             RegUtils::wstring_to_utf8(m_currentPhone));
 
         g_logger.info(L"[setAuthTokensFromResponse] Auth tokens successfully set for phone: " + m_currentPhone);
         g_logger.info(L"[setAuthTokensFromResponse] access_token: " + RegUtils::utf8_to_wstring(accessToken.substr(0, 20)) + L"...");
     }
-	// -------------------------------------------------------------------------
-	// Устанавливает роль пользователя для регистрации ("client" или "worker")
-    void setRole(const std::string& role) { m_role = role; }
+	
+    // Устанавливает роль пользователя для регистрации ("client" или "worker")
+    void setRole(const std::string& role) { 
+        m_role = role; 
+    }
 
     void onSubmit() {
         g_logger.info(L"[onSubmit] Starting registration flow...");
@@ -263,7 +306,7 @@ private:
         request["email"] = RegUtils::wstring_to_utf8(email);
         request["items_submitted"] = 0;
         request["items_sold"] = 0;
-        request["role"] = m_role;   // <-- ДОБАВЛЕНО: передаём роль ("client" или "worker")
+        request["role"] = m_role;   // <-- передаём роль ("client" или "worker")
 
         g_logger.info(L"Sending registration request for: " + normalizedPhone + L", role=" + RegUtils::utf8_to_wstring(m_role));
 

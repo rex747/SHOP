@@ -1,25 +1,7 @@
 ﻿// director_window.h
-// =============================================================================
-// ПАНЕЛЬ УПРАВЛЕНИЯ ДИРЕКТОРА МАГАЗИНА ДОБРО
-// =============================================================================
-// ИСПРАВЛЕНИЯ ОТ 21.08.2026 (ТРЕТЬЯ ИТЕРАЦИЯ):
-//
-// НОВЫЙ ФУНКЦИОНАЛ: ПРИЧИНА БЛОКИРОВКИ КОМИТЕНТА
-// -------------------------------------------------
-// 1. Добавлен класс BlockReasonDialog — модальное окно с полем ввода текста
-//    (до 1000 символов) для указания причины блокировки.
-// 2. В ListView комитентов добавлена колонка 11 "Причина блокировки".
-// 3. При блокировке директор указывает причину, которая сохраняется на сервере
-//    и отображается в строке сведений о комитенте после столбца "Статус".
-// 4. При разблокировке причина автоматически очищается на сервере.
-// 5. Серверная валидация: причина не может превышать 1000 символов.
-//
-// Архитектура:
-// - Окно использует Win32 API (CreateWindowExW, ListView, Tab Control)
-// - Все сетевые запросы выполняются асинхронно в фоновых потоках
-// - Для обновления UI используются PostMessage с WM_APP + N
-// =============================================================================
+
 #pragma once
+
 #include <windows.h>
 #include <commctrl.h>
 #include <string>
@@ -28,20 +10,23 @@
 #include <mutex>
 #include <atomic>
 #include <nlohmann/json.hpp>
+
 #include "config.h"
 #include "logger.h"
 #include "https_client.h"
 #include "auth_manager.h"
 #include "string_utils.h"
+
 #pragma comment(lib, "comctl32.lib")
+
 extern Logger g_logger;
 extern HTTPSClient g_httpsClient;
 extern HINSTANCE g_hInstance;
 extern AuthManager g_authManager;
 using json = nlohmann::json;
-// =============================================================================
+
+
 // ИДЕНТИФИКАТОРЫ ЭЛЕМЕНТОВ УПРАВЛЕНИЯ
-// =============================================================================
 #define IDC_DIRECTOR_TAB_CONTROL        7001
 #define IDC_DIRECTOR_CLIENTS_LIST       7002
 #define IDC_DIRECTOR_WORKERS_LIST       7003
@@ -55,16 +40,15 @@ using json = nlohmann::json;
 #define IDC_DIRECTOR_SEARCH_EDIT        7011
 #define IDC_DIRECTOR_SEARCH_BTN         7012
 #define IDC_DIRECTOR_EXPIRED_LIST       7013
+
 // Сообщения для асинхронного обновления UI
 #define WM_DIRECTOR_DATA_LOADED         (WM_APP + 10)
 #define WM_DIRECTOR_BLOCK_RESULT        (WM_APP + 11)
 #define WM_DIRECTOR_ERROR               (WM_APP + 12)
-// =============================================================================
+
 // КОНСТАНТЫ
-// =============================================================================
 namespace DirectorConfig {
-    // Телефон директора магазина (захардкожено согласно требованиям)
-    //constexpr const wchar_t* DIRECTOR_PHONE = L"+79914869324";
+    // 
     // Цвета UI
     constexpr COLORREF HEADER_COLOR = RGB(45, 45, 48);      // Тёмный фон заголовка
     constexpr COLORREF PRIMARY_COLOR = RGB(0, 122, 204);    // Синий (основной)
@@ -80,27 +64,24 @@ namespace DirectorConfig {
     constexpr int MARGIN = 20;
     // Интервал автообновления (мс)
     constexpr int AUTO_REFRESH_INTERVAL_MS = 30000; // 30 секунд
-    // =====================================================================
-    // НОВОЕ: Константы для диалога причины блокировки
-    // =====================================================================
+    
+    // Константы для диалога причины блокировки
     constexpr int MAX_BLOCK_REASON_LENGTH = 1000;       // Максимальная длина причины
     constexpr int BLOCK_REASON_DIALOG_WIDTH = 550;      // Ширина диалога
     constexpr int BLOCK_REASON_DIALOG_HEIGHT = 320;     // Высота диалога
 }
-// =============================================================================
+
 // СТРУКТУРА ДАННЫХ ДЛЯ РЕЗУЛЬТАТА БЛОКИРОВКИ
-// =============================================================================
 struct BlockResult {
     bool success;
     int clientId;
     bool blocked;
     std::wstring message;
-    std::wstring blockReason;   // НОВОЕ: причина блокировки
+    std::wstring blockReason;   // причина блокировки
     BlockResult() : success(false), clientId(0), blocked(false) {}
 };
-// =============================================================================
+
 // СТРУКТУРА ДАННЫХ ДЛЯ СТАТИСТИКИ
-// =============================================================================
 struct DirectorStats {
     json clients;       // Массив комитентов
     json workers;       // Массив товароведов
@@ -110,13 +91,10 @@ struct DirectorStats {
     bool loaded;        // Флаг успешной загрузки
     DirectorStats() : loaded(false) {}
 };
-// =============================================================================
+
 // КЛАСС ДИАЛОГА ВВОДА ПРИЧИНЫ БЛОКИРОВКИ
-// =============================================================================
 // Модальное окно с полем ввода текста (до 1000 символов) для указания
-// причины блокировки комитента. Создаётся программно без использования
-// ресурсов (.rc файлов).
-// =============================================================================
+// причины блокировки комитента. Создаётся программно без использования ресурсов
 class BlockReasonDialog {
 private:
     HWND m_hWnd;                    // Дескриптор окна диалога
@@ -125,12 +103,12 @@ private:
     std::wstring m_reason;          // Введённая причина
     bool m_confirmed;               // Флаг подтверждения (OK/Cancel)
     static constexpr const wchar_t* CLASS_NAME = L"BlockReasonDialogClass";
-    // =====================================================================
+    
     // Обработчик изменения текста в поле ввода (для обновления счётчика)
-    // =====================================================================
     void updateCharCount() {
         int len = GetWindowTextLengthW(m_hEdit);
         wchar_t buf[32];
+
         swprintf_s(buf, L"%d / %d", len, DirectorConfig::MAX_BLOCK_REASON_LENGTH);
         SetWindowTextW(m_hCharCountLabel, buf);
 
@@ -146,9 +124,8 @@ private:
         }
         InvalidateRect(m_hCharCountLabel, nullptr, TRUE);
     }
-    // =====================================================================
+    
     // Оконная процедура диалога
-    // =====================================================================
     static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         BlockReasonDialog* pThis = nullptr;
         if (msg == WM_CREATE) {
@@ -161,6 +138,7 @@ private:
         }
         pThis = reinterpret_cast<BlockReasonDialog*>(GetWindowLongPtrW(hWnd, GWLP_USERDATA));
         if (!pThis) return DefWindowProcW(hWnd, msg, wParam, lParam);
+
         switch (msg) {
         case WM_COMMAND: {
             WORD id = LOWORD(wParam);
@@ -198,9 +176,8 @@ private:
         }
         return DefWindowProcW(hWnd, msg, wParam, lParam);
     }
-    // =====================================================================
+    
     // Создание элементов управления диалога
-    // =====================================================================
     void createControls() {
         g_logger.info(L"BlockReasonDialog: createControls started");
         // Шрифты
@@ -259,18 +236,19 @@ public:
     ~BlockReasonDialog() {
         g_logger.info(L"BlockReasonDialog: destructor");
     }
-    // =====================================================================
+    
     // Показать модальный диалог
     // @param hParent Родительское окно
     // @param outReason Вывод: введённая причина (если подтверждено)
     // @return true если пользователь нажал "Заблокировать", false если "Отмена"
-    // =====================================================================
+
     bool show(HWND hParent, std::wstring& outReason) {
         g_logger.info(L"BlockReasonDialog: show() called");
-        // Регистрируем класс окна (один раз)
+        // Регистрируем класс окна
         static bool classRegistered = false;
         if (!classRegistered) {
             WNDCLASSEXW wcex = {};
+
             wcex.cbSize = sizeof(WNDCLASSEX);
             wcex.style = CS_HREDRAW | CS_VREDRAW;
             wcex.lpfnWndProc = WndProc;
@@ -279,10 +257,12 @@ public:
             wcex.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
             wcex.lpszClassName = CLASS_NAME;
             wcex.hIcon = LoadIcon(nullptr, IDI_APPLICATION);
+            
             if (!RegisterClassExW(&wcex)) {
                 g_logger.error(L"BlockReasonDialog: RegisterClassExW failed");
                 return false;
             }
+
             classRegistered = true;
             g_logger.info(L"BlockReasonDialog: class registered");
         }
@@ -311,6 +291,7 @@ public:
         ShowWindow(m_hWnd, SW_SHOW);
         UpdateWindow(m_hWnd);
         g_logger.info(L"BlockReasonDialog: window shown, entering modal loop");
+        
         // Модальный цикл обработки сообщений
         MSG msg;
         while (IsWindow(m_hWnd) && GetMessage(&msg, nullptr, 0, 0)) {
@@ -328,14 +309,13 @@ public:
         return m_confirmed;
     }
 };
-// =============================================================================
+
 // КЛАСС ПАНЕЛИ УПРАВЛЕНИЯ ДИРЕКТОРА
-// =============================================================================
+
 class DirectorWindow {
 private:
-    // =========================================================================
+    
     // ДЕСКРИПТОРЫ ОКОН И ЭЛЕМЕНТОВ УПРАВЛЕНИЯ
-    // =========================================================================
     HWND m_hWnd;                    // Главное окно
     HWND m_hTabControl;             // Табы (Комитенты, Товароведы, Брак)
     HWND m_hClientsList;            // ListView для комитентов
@@ -350,36 +330,35 @@ private:
     HWND m_hStatusLabel;            // Label для статуса
     HWND m_hSearchEdit;             // Поле поиска
     HWND m_hSearchBtn;              // Кнопка поиска
-    // =========================================================================
+    
     // ШРИФТЫ И КИСТИ
-    // =========================================================================
+    
     HFONT m_hFontTitle;             // Шрифт заголовка (24pt Bold)
     HFONT m_hFontNormal;            // Основной шрифт (16pt)
     HFONT m_hFontSmall;             // Малый шрифт (14pt)
     HFONT m_hFontButton;            // Шрифт кнопок (16pt Bold)
     HBRUSH m_hBackgroundBrush;      // Кисть фона
-    // =========================================================================
+    
     // ДАННЫЕ
-    // =========================================================================
+    
     DirectorStats m_stats;          // Загруженная статистика
     std::mutex m_dataMutex;         // Мьютекс для защиты данных
     std::atomic<bool> m_isLoading;  // Флаг загрузки данных
     std::atomic<bool> m_isBlocking; // Флаг выполнения блокировки
+
     int m_selectedClientId;         // ID выбранного клиента для блокировки
+
     std::wstring m_selectedClientPhone; // Телефон выбранного клиента
     std::wstring m_searchFilter;    // Фильтр поиска
-    // =========================================================================
+    
     // ПОТОК АВТООБНОВЛЕНИЯ
-    // =========================================================================
+    
     std::thread m_refreshThread;    // Поток автообновления
     std::atomic<bool> m_running;    // Флаг работы потока
-    // =========================================================================
-    // ИМЯ КЛАССА ОКНА
-    // =========================================================================
+    
     static constexpr const wchar_t* CLASS_NAME = L"DirectorWindowClass";
-    // =========================================================================
+    
     // ИНИЦИАЛИЗАЦИЯ ШРИФТОВ И КИСТЕЙ
-    // =========================================================================
     void createFontsAndBrushes() {
         g_logger.info(L"DirectorWindow: createFontsAndBrushes started");
         // Заголовок окна
@@ -410,21 +389,35 @@ private:
         m_hBackgroundBrush = CreateSolidBrush(DirectorConfig::BACKGROUND_COLOR);
         g_logger.info(L"DirectorWindow: fonts and brushes created");
     }
-    // =========================================================================
+    
     // ОСВОБОЖДЕНИЕ ШРИФТОВ И КИСТЕЙ
-    // =========================================================================
+    
     void releaseFontsAndBrushes() {
         g_logger.info(L"DirectorWindow: releaseFontsAndBrushes started");
-        if (m_hFontTitle) { DeleteObject(m_hFontTitle); m_hFontTitle = nullptr; }
-        if (m_hFontNormal) { DeleteObject(m_hFontNormal); m_hFontNormal = nullptr; }
-        if (m_hFontSmall) { DeleteObject(m_hFontSmall); m_hFontSmall = nullptr; }
-        if (m_hFontButton) { DeleteObject(m_hFontButton); m_hFontButton = nullptr; }
-        if (m_hBackgroundBrush) { DeleteObject(m_hBackgroundBrush); m_hBackgroundBrush = nullptr; }
+        if (m_hFontTitle) { 
+            DeleteObject(m_hFontTitle); 
+            m_hFontTitle = nullptr; 
+        }
+        if (m_hFontNormal) { 
+            DeleteObject(m_hFontNormal); 
+            m_hFontNormal = nullptr; 
+        }
+        if (m_hFontSmall) { 
+            DeleteObject(m_hFontSmall); 
+            m_hFontSmall = nullptr; 
+        }
+        if (m_hFontButton) { 
+            DeleteObject(m_hFontButton); 
+            m_hFontButton = nullptr; 
+        }
+        if (m_hBackgroundBrush) { 
+            DeleteObject(m_hBackgroundBrush); 
+            m_hBackgroundBrush = nullptr; 
+        }
         g_logger.info(L"DirectorWindow: fonts and brushes released");
     }
-    // =========================================================================
+    
     // СОЗДАНИЕ ЭЛЕМЕНТОВ УПРАВЛЕНИЯ
-    // =========================================================================
     void createControls() {
         g_logger.info(L"DirectorWindow: createControls started");
 		// Проверка роли пользователя
@@ -437,11 +430,11 @@ private:
         }
         RECT rc;
         GetClientRect(m_hWnd, &rc);
+
         int width = rc.right - rc.left;
         int height = rc.bottom - rc.top;
-        // =====================================================================
+        
         // ЗАГОЛОВОК ОКНА
-        // =====================================================================
         HWND hTitle = CreateWindowExW(
             0, L"STATIC", L"Панель управления директора магазина СОВЕТСКИЙ",
             WS_VISIBLE | WS_CHILD | SS_CENTER,
@@ -449,11 +442,11 @@ private:
             m_hWnd, nullptr, g_hInstance, nullptr
         );
         SendMessageW(hTitle, WM_SETFONT, (WPARAM)m_hFontTitle, TRUE);
-        // =====================================================================
+    
         // ПАНЕЛЬ КНОПОК УПРАВЛЕНИЯ
-        // =====================================================================
         int btnY = 60;
         int btnX = DirectorConfig::MARGIN;
+
         // Кнопка "Обновить"
         m_hRefreshBtn = CreateWindowExW(
             0, L"BUTTON", L"⟳ Обновить данные",
@@ -463,6 +456,7 @@ private:
         );
         SendMessageW(m_hRefreshBtn, WM_SETFONT, (WPARAM)m_hFontButton, TRUE);
         btnX += DirectorConfig::BUTTON_WIDTH + 10;
+
         // Кнопка "Заблокировать"
         m_hBlockBtn = CreateWindowExW(
             0, L"BUTTON", L"🚫 Заблокировать",
@@ -472,6 +466,7 @@ private:
         );
         SendMessageW(m_hBlockBtn, WM_SETFONT, (WPARAM)m_hFontButton, TRUE);
         btnX += DirectorConfig::BUTTON_WIDTH + 10;
+        
         // Кнопка "Разблокировать"
         m_hUnblockBtn = CreateWindowExW(
             0, L"BUTTON", L"✓ Разблокировать",
@@ -481,6 +476,7 @@ private:
         );
         SendMessageW(m_hUnblockBtn, WM_SETFONT, (WPARAM)m_hFontButton, TRUE);
         btnX += DirectorConfig::BUTTON_WIDTH + 10;
+        
         // Кнопка "Закрыть"
         m_hCloseBtn = CreateWindowExW(
             0, L"BUTTON", L" Закрыть",
@@ -490,9 +486,9 @@ private:
             m_hWnd, (HMENU)(INT_PTR)IDC_DIRECTOR_CLOSE_BTN, g_hInstance, nullptr
         );
         SendMessageW(m_hCloseBtn, WM_SETFONT, (WPARAM)m_hFontButton, TRUE);
-        // =====================================================================
+        
         // ПОИСК
-        // =====================================================================
+        
         int searchY = btnY + DirectorConfig::BUTTON_HEIGHT + 15;
         HWND hSearchLabel = CreateWindowExW(
             0, L"STATIC", L"Поиск по телефону или ФИО:",
@@ -515,9 +511,9 @@ private:
             m_hWnd, (HMENU)(INT_PTR)IDC_DIRECTOR_SEARCH_BTN, g_hInstance, nullptr
         );
         SendMessageW(m_hSearchBtn, WM_SETFONT, (WPARAM)m_hFontButton, TRUE);
-        // =====================================================================
+        
         // TAB CONTROL (ВКЛАДКИ)
-        // =====================================================================
+        
         int tabY = searchY + 50;
         int tabHeight = height - tabY - 100;
         m_hTabControl = CreateWindowExW(
@@ -528,6 +524,7 @@ private:
             m_hWnd, (HMENU)(INT_PTR)IDC_DIRECTOR_TAB_CONTROL, g_hInstance, nullptr
         );
         SendMessageW(m_hTabControl, WM_SETFONT, (WPARAM)m_hFontNormal, TRUE);
+        
         // Добавляем вкладки
         TCITEMW tie = {};
         tie.mask = TCIF_TEXT;
@@ -539,25 +536,20 @@ private:
         TabCtrl_InsertItem(m_hTabControl, 2, &tie);
         tie.pszText = const_cast<LPWSTR>(L"⏰ Выбывшие из продажи (15 дней)");
         TabCtrl_InsertItem(m_hTabControl, 3, &tie);
-        // =====================================================================
-        // LISTVIEW ДЛЯ КОМИТЕНТОВ (ВКЛАДКА 0)
-        // =====================================================================
+        
+        // LISTVIEW ДЛЯ КОМИТЕНТОВ
         createClientsListView();
-        // =====================================================================
+        
         // LISTVIEW ДЛЯ ТОВАРОВЕДОВ (ВКЛАДКА 1)
-        // =====================================================================
         createWorkersListView();
-        // =====================================================================
+        
         // LISTVIEW ДЛЯ НЕ ПРОДАННЫХ ТОВАРОВ (ВКЛАДКА 2)
-        // =====================================================================
         createLowQualityListView();
-        // =====================================================================
+        
         // LISTVIEW ДЛЯ ПРОСРОЧЕННЫХ ТОВАРОВ (ВКЛАДКА 3)
-        // =====================================================================
         createExpiredListView();
-        // =====================================================================
+        
         // СВОДКА (ВНИЗУ ОКНА)
-        // =====================================================================
         m_hSummaryLabel = CreateWindowExW(
             0, L"STATIC", L"Загрузка данных...",
             WS_VISIBLE | WS_CHILD | SS_LEFT,
@@ -566,9 +558,8 @@ private:
             m_hWnd, (HMENU)(INT_PTR)IDC_DIRECTOR_SUMMARY_LABEL, g_hInstance, nullptr
         );
         SendMessageW(m_hSummaryLabel, WM_SETFONT, (WPARAM)m_hFontNormal, TRUE);
-        // =====================================================================
+        
         // СТАТУС (ВНИЗУ ОКНА)
-        // =====================================================================
         m_hStatusLabel = CreateWindowExW(
             0, L"STATIC", L"Готово к работе",
             WS_VISIBLE | WS_CHILD | SS_LEFT,
@@ -581,9 +572,8 @@ private:
         showTab(0);
         g_logger.info(L"DirectorWindow: all controls created");
     }
-    // =========================================================================
+    
     // СОЗДАНИЕ LISTVIEW ДЛЯ КОМИТЕНТОВ
-    // =========================================================================
     void createClientsListView() {
         RECT rc;
         GetClientRect(m_hTabControl, &rc);
@@ -591,6 +581,7 @@ private:
         POINT pt = { rc.left, rc.top };
         ClientToScreen(m_hTabControl, &pt);
         ScreenToClient(m_hWnd, &pt);
+
         int listX = pt.x + 10;
         int listY = pt.y + 10;
         int listWidth = rc.right - rc.left - 20;
@@ -628,10 +619,9 @@ private:
             { L"Не продано (шт)", 130 },
             { L"Брак / Низкое качество (шт)", 180 },
             { L"Статус", 120 },
-            // =================================================================
+        
             // НОВАЯ КОЛОНКА 11: Причина блокировки
             // Отображается после столбца "Статус"
-            // =================================================================
             { L"Причина блокировки", 300 }
         };
         for (int i = 0; i < _countof(columns); i++) {
@@ -643,9 +633,8 @@ private:
         g_logger.info(L"DirectorWindow: clients ListView created with " +
             std::to_wstring(_countof(columns)) + L" columns");
     }
-    // =========================================================================
+    
     // СОЗДАНИЕ LISTVIEW ДЛЯ ТОВАРОВЕДОВ
-    // =========================================================================
     void createWorkersListView() {
         RECT rc;
         GetClientRect(m_hTabControl, &rc);
@@ -653,6 +642,7 @@ private:
         POINT pt = { rc.left, rc.top };
         ClientToScreen(m_hTabControl, &pt);
         ScreenToClient(m_hWnd, &pt);
+
         int listX = pt.x + 10;
         int listY = pt.y + 10;
         int listWidth = rc.right - rc.left - 20;
@@ -669,8 +659,10 @@ private:
         SendMessageW(m_hWorkersList, WM_SETFONT, (WPARAM)m_hFontNormal, TRUE);
         ListView_SetExtendedListViewStyle(m_hWorkersList,
             LVS_EX_FULLROWSELECT | LVS_EX_GRIDLINES | LVS_EX_DOUBLEBUFFER);
+
         LVCOLUMNW col = {};
         col.mask = LVCF_TEXT | LVCF_WIDTH | LVCF_SUBITEM;
+
         struct ColumnDef {
             const wchar_t* text;
             int width;
@@ -695,9 +687,8 @@ private:
         g_logger.info(L"DirectorWindow: workers ListView created with " +
             std::to_wstring(_countof(columns)) + L" columns");
     }
-    // =========================================================================
+    
     // СОЗДАНИЕ LISTVIEW ДЛЯ НЕ ПРОДАННЫХ ТОВАРОВ
-    // =========================================================================
     void createLowQualityListView() {
         RECT rc;
         GetClientRect(m_hTabControl, &rc);
@@ -705,6 +696,7 @@ private:
         POINT pt = { rc.left, rc.top };
         ClientToScreen(m_hTabControl, &pt);
         ScreenToClient(m_hWnd, &pt);
+
         int listX = pt.x + 10;
         int listY = pt.y + 10;
         int listWidth = rc.right - rc.left - 20;
@@ -721,8 +713,10 @@ private:
         SendMessageW(m_hLowQualityList, WM_SETFONT, (WPARAM)m_hFontNormal, TRUE);
         ListView_SetExtendedListViewStyle(m_hLowQualityList,
             LVS_EX_FULLROWSELECT | LVS_EX_GRIDLINES | LVS_EX_DOUBLEBUFFER);
+        
         LVCOLUMNW col = {};
         col.mask = LVCF_TEXT | LVCF_WIDTH | LVCF_SUBITEM;
+
         struct ColumnDef {
             const wchar_t* text;
             int width;
@@ -747,17 +741,18 @@ private:
         g_logger.info(L"DirectorWindow: low quality ListView created with " +
             std::to_wstring(_countof(columns)) + L" columns");
     }
-    // =========================================================================
+    
     // СОЗДАНИЕ LISTVIEW ДЛЯ ПРОСРОЧЕННЫХ ТОВАРОВ (ВКЛАДКА 3)
-    // =========================================================================
     void createExpiredListView() {
         g_logger.info(L"DirectorWindow: createExpiredListView started");
+
         RECT rc;
         GetClientRect(m_hTabControl, &rc);
         TabCtrl_AdjustRect(m_hTabControl, FALSE, &rc);
         POINT pt = { rc.left, rc.top };
         ClientToScreen(m_hTabControl, &pt);
         ScreenToClient(m_hWnd, &pt);
+
         int listX = pt.x + 10;
         int listY = pt.y + 10;
         int listWidth = rc.right - rc.left - 20;
@@ -774,8 +769,10 @@ private:
         SendMessageW(m_hExpiredList, WM_SETFONT, (WPARAM)m_hFontNormal, TRUE);
         ListView_SetExtendedListViewStyle(m_hExpiredList,
             LVS_EX_FULLROWSELECT | LVS_EX_GRIDLINES | LVS_EX_DOUBLEBUFFER);
+
         LVCOLUMNW col = {};
         col.mask = LVCF_TEXT | LVCF_WIDTH | LVCF_SUBITEM;
+
         struct ColumnDef {
             const wchar_t* text;
             int width;
@@ -802,9 +799,8 @@ private:
         g_logger.info(L"DirectorWindow: expired ListView created with " +
             std::to_wstring(_countof(columns)) + L" columns");
     }
-    // =========================================================================
+    
     // ПОКАЗАТЬ ВКЛАДКУ
-    // =========================================================================
     void showTab(int tabIndex) {
         g_logger.info(L"DirectorWindow: showTab(" + std::to_wstring(tabIndex) + L")");
         ShowWindow(m_hClientsList, SW_HIDE);
@@ -812,15 +808,22 @@ private:
         ShowWindow(m_hLowQualityList, SW_HIDE);
         ShowWindow(m_hExpiredList, SW_HIDE);
         switch (tabIndex) {
-        case 0: ShowWindow(m_hClientsList, SW_SHOW); break;
-        case 1: ShowWindow(m_hWorkersList, SW_SHOW); break;
-        case 2: ShowWindow(m_hLowQualityList, SW_SHOW); break;
-        case 3: ShowWindow(m_hExpiredList, SW_SHOW); break;
+            case 0: 
+                ShowWindow(m_hClientsList, SW_SHOW); 
+                break;
+            case 1: 
+                ShowWindow(m_hWorkersList, SW_SHOW); 
+                break;
+            case 2: 
+                ShowWindow(m_hLowQualityList, SW_SHOW); 
+                break;
+            case 3: 
+                ShowWindow(m_hExpiredList, SW_SHOW); 
+                break;
         }
     }
-    // =========================================================================
+    
     // АСИНХРОННАЯ ЗАГРУЗКА СТАТИСТИКИ С СЕРВЕРА
-    // =========================================================================
     void loadDirectorStats() {
         if (m_isLoading.exchange(true)) {
             g_logger.warning(L"DirectorWindow: loadDirectorStats already in progress");
@@ -829,11 +832,12 @@ private:
         g_logger.info(L"DirectorWindow: loadDirectorStats started");
         SetWindowTextW(m_hStatusLabel, L"Загрузка данных с сервера...");
         EnableWindow(m_hRefreshBtn, FALSE);
+
         std::wstring authToken = g_authManager.getAuthToken();
         if (authToken.empty()) {
             g_logger.error(L"DirectorWindow: auth token is empty");
-            m_isLoading = false;                // <-- ДОБАВЛЕНО
-            EnableWindow(m_hRefreshBtn, TRUE);  // <-- ДОБАВЛЕНО
+            m_isLoading = false;                
+            EnableWindow(m_hRefreshBtn, TRUE);  
             SetWindowTextW(m_hStatusLabel, L"Ошибка авторизации. Токен отсутствует.");
             PostMessageW(m_hWnd, WM_DIRECTOR_ERROR, 0, (LPARAM)L"Ошибка авторизации. Токен отсутствует.");
             return;
@@ -848,6 +852,7 @@ private:
                 stats.lowQuality = response->value("low_quality_items", json::array());
                 stats.expired = response->value("expired_items", json::array());
                 stats.summary = response->value("summary", json::object());
+
                 stats.loaded = true;
                 g_logger.info(L"DirectorWindow: stats loaded successfully - clients=" +
                     std::to_wstring(stats.clients.size()) +
@@ -867,9 +872,8 @@ private:
             g_logger.info(L"DirectorWindow: background thread completed");
             }).detach();
     }
-    // =========================================================================
+    
     // ОБНОВЛЕНИЕ UI ПОСЛЕ ЗАГРУЗКИ ДАННЫХ
-    // =========================================================================
     void updateUI() {
         g_logger.info(L"DirectorWindow: updateUI started");
         std::lock_guard<std::mutex> lock(m_dataMutex);
@@ -879,9 +883,8 @@ private:
             EnableWindow(m_hRefreshBtn, TRUE);
             return;
         }
-        // =====================================================================
+
         // ОБНОВЛЯЕМ СПИСОК КОМИТЕНТОВ
-        // =====================================================================
         ListView_DeleteAllItems(m_hClientsList);
         for (size_t i = 0; i < m_stats.clients.size(); i++) {
             const auto& client = m_stats.clients[i];
@@ -896,6 +899,7 @@ private:
             LVITEMW item = {};
             item.mask = LVIF_TEXT | LVIF_PARAM;
             item.iItem = ListView_GetItemCount(m_hClientsList);
+
             item.iSubItem = 0;
             item.lParam = client.value("id", 0);
             std::wstring idStr = std::to_wstring(client.value("id", 0));
@@ -934,28 +938,31 @@ private:
             bool isBlocked = client.value("is_blocked", false);
             std::wstring status = isBlocked ? L"🚫 ЗАБЛОКИРОВАН" : L"✓ Активен";
             ListView_SetItemText(m_hClientsList, index, 10, const_cast<LPWSTR>(status.c_str()));
-            // =================================================================
-            // НОВАЯ КОЛОНКА 11: Причина блокировки
+            // Причина блокировки
             // Отображается после столбца "Статус"
             // Если комитент не заблокирован — пустая строка
-            // =================================================================
             std::wstring blockReason = utf8_to_wstring(client.value("block_reason", ""));
+
             ListView_SetItemText(m_hClientsList, index, 11, const_cast<LPWSTR>(blockReason.c_str()));
         }
         g_logger.info(L"DirectorWindow: clients list updated, count=" +
             std::to_wstring(ListView_GetItemCount(m_hClientsList)));
-        // =====================================================================
+        
         // ОБНОВЛЯЕМ СПИСОК ТОВАРОВЕДОВ
-        // =====================================================================
+        
         ListView_DeleteAllItems(m_hWorkersList);
         for (size_t i = 0; i < m_stats.workers.size(); i++) {
             const auto& worker = m_stats.workers[i];
+
             LVITEMW item = {};
             item.mask = LVIF_TEXT;
+
             item.iItem = ListView_GetItemCount(m_hWorkersList);
             item.iSubItem = 0;
+            
             std::wstring idStr = std::to_wstring(worker.value("id", 0));
             item.pszText = const_cast<LPWSTR>(idStr.c_str());
+            
             int index = ListView_InsertItem(m_hWorkersList, &item);
             std::wstring phone = utf8_to_wstring(worker.value("phone", ""));
             ListView_SetItemText(m_hWorkersList, index, 1, const_cast<LPWSTR>(phone.c_str()));
@@ -965,23 +972,25 @@ private:
             ListView_SetItemText(m_hWorkersList, index, 3, const_cast<LPWSTR>(email.c_str()));
             std::wstring enteredCount = std::to_wstring(worker.value("total_entered_count", 0));
             ListView_SetItemText(m_hWorkersList, index, 4, const_cast<LPWSTR>(enteredCount.c_str()));
+
             wchar_t enteredValueBuf[50];
             swprintf_s(enteredValueBuf, L"%.2f", worker.value("total_entered_value", 0.0));
             ListView_SetItemText(m_hWorkersList, index, 5, enteredValueBuf);
             std::wstring soldCount = std::to_wstring(worker.value("total_sold_count", 0));
             ListView_SetItemText(m_hWorkersList, index, 6, const_cast<LPWSTR>(soldCount.c_str()));
+
             wchar_t soldValueBuf[50];
             swprintf_s(soldValueBuf, L"%.2f", worker.value("total_sold_value", 0.0));
             ListView_SetItemText(m_hWorkersList, index, 7, soldValueBuf);
+
             wchar_t efficiencyBuf[20];
             swprintf_s(efficiencyBuf, L"%.1f%%", worker.value("efficiency_percent", 0.0));
             ListView_SetItemText(m_hWorkersList, index, 8, efficiencyBuf);
         }
         g_logger.info(L"DirectorWindow: workers list updated, count=" +
             std::to_wstring(ListView_GetItemCount(m_hWorkersList)));
-        // =====================================================================
+        
         // ОБНОВЛЯЕМ СПИСОК НЕ ПРОДАННЫХ ТОВАРОВ
-        // =====================================================================
         ListView_DeleteAllItems(m_hLowQualityList);
         for (size_t i = 0; i < m_stats.lowQuality.size(); i++) {
             const auto& itemData = m_stats.lowQuality[i];
@@ -991,9 +1000,11 @@ private:
             item.iSubItem = 0;
             std::wstring itemNumber = std::to_wstring(itemData.value("item_number", 0));
             item.pszText = const_cast<LPWSTR>(itemNumber.c_str());
+
             int index = ListView_InsertItem(m_hLowQualityList, &item);
             std::wstring description = utf8_to_wstring(itemData.value("description", ""));
             ListView_SetItemText(m_hLowQualityList, index, 1, const_cast<LPWSTR>(description.c_str()));
+
             wchar_t priceBuf[50];
             swprintf_s(priceBuf, L"%.2f", itemData.value("estimated_price", 0.0));
             ListView_SetItemText(m_hLowQualityList, index, 2, priceBuf);
@@ -1013,9 +1024,8 @@ private:
         }
         g_logger.info(L"DirectorWindow: low quality list updated, count=" +
             std::to_wstring(ListView_GetItemCount(m_hLowQualityList)));
-        // =====================================================================
+        
         // ОБНОВЛЯЕМ СПИСОК ПРОСРОЧЕННЫХ ТОВАРОВ (ВКЛАДКА 3)
-        // =====================================================================
         ListView_DeleteAllItems(m_hExpiredList);
         for (size_t i = 0; i < m_stats.expired.size(); i++) {
             const auto& itemData = m_stats.expired[i];
@@ -1025,9 +1035,11 @@ private:
             item.iSubItem = 0;
             std::wstring itemNumber = std::to_wstring(itemData.value("item_number", 0));
             item.pszText = const_cast<LPWSTR>(itemNumber.c_str());
+
             int index = ListView_InsertItem(m_hExpiredList, &item);
             std::wstring description = utf8_to_wstring(itemData.value("description", ""));
             ListView_SetItemText(m_hExpiredList, index, 1, const_cast<LPWSTR>(description.c_str()));
+
             wchar_t priceBuf[50];
             swprintf_s(priceBuf, L"%.2f", itemData.value("estimated_price", 0.0));
             ListView_SetItemText(m_hExpiredList, index, 2, priceBuf);
@@ -1053,9 +1065,9 @@ private:
         }
         g_logger.info(L"DirectorWindow: expired list updated, count=" +
             std::to_wstring(ListView_GetItemCount(m_hExpiredList)));
-        // =====================================================================
+        
         // ОБНОВЛЯЕМ СВОДКУ
-        // =====================================================================
+        
         if (m_stats.summary.is_object()) {
             int totalItems = m_stats.summary.value("total_items", 0);
             double totalValue = m_stats.summary.value("total_value", 0.0);
@@ -1065,6 +1077,7 @@ private:
             int totalClients = m_stats.summary.value("total_clients", 0);
             int blockedClients = m_stats.summary.value("blocked_clients_count", 0);
             int expiredCount = m_stats.summary.value("expired_items_count", 0);
+
             wchar_t summaryBuf[700];
             swprintf_s(summaryBuf,
                 L"📊 ИТОГО: Комитентов: %d | Товаров сдано: %d шт на %.2f ₽ | "
@@ -1076,19 +1089,18 @@ private:
             SetWindowTextW(m_hSummaryLabel, summaryBuf);
             g_logger.info(L"DirectorWindow: summary updated - " + std::wstring(summaryBuf));
         }
-        // =====================================================================
+        
         // ЗАВЕРШАЕМ ЗАГРУЗКУ
-        // =====================================================================
+        
         m_isLoading = false;
         EnableWindow(m_hRefreshBtn, TRUE);
         std::wstring statusTimeText = L"Данные обновлены: " + getCurrentTimeString();
         SetWindowTextW(m_hStatusLabel, statusTimeText.c_str());
         g_logger.info(L"DirectorWindow: updateUI completed");
     }
-    // =========================================================================
+    
     // АСИНХРОННАЯ БЛОКИРОВКА/РАЗБЛОКИРОВКА КЛИЕНТА
-    // =========================================================================
-    // НОВОЕ: добавлен параметр blockReason для передачи причины блокировки
+    // добавлен параметр blockReason для передачи причины блокировки
     void blockClient(int clientId, bool blocked, const std::wstring& blockReason = L"") {
         if (m_isBlocking.exchange(true)) {
             g_logger.warning(L"DirectorWindow: blockClient already in progress");
@@ -1101,7 +1113,9 @@ private:
             L"Блокировка клиента..." : L"Разблокировка клиента...");
         EnableWindow(m_hBlockBtn, FALSE);
         EnableWindow(m_hUnblockBtn, FALSE);
+
         std::wstring authToken = g_authManager.getAuthToken();
+
         if (authToken.empty()) {
             g_logger.error(L"DirectorWindow: auth token is empty for blockClient");
             m_isBlocking = false;
@@ -1111,19 +1125,22 @@ private:
         }
         std::thread([this, clientId, blocked, blockReason, authToken]() {
             g_logger.info(L"DirectorWindow: background thread for blockClient started");
+
             json request;
             request["client_id"] = clientId;
             request["blocked"] = blocked;
-            // =================================================================
-            // НОВОЕ: передаём причину блокировки на сервер
-            // =================================================================
+            
+            // передаём причину блокировки на сервер
             request["block_reason"] = wstring_to_utf8(blockReason);
+
             auto response = g_httpsClient.post(
                 L"/api/v1/director/block_client", request, authToken);
+
             BlockResult result;
             result.clientId = clientId;
             result.blocked = blocked;
             result.blockReason = blockReason;
+
             if (response && response->contains("success") && (*response)["success"].get<bool>()) {
                 result.success = true;
                 result.message = blocked ?
@@ -1142,14 +1159,15 @@ private:
                 g_logger.error(L"DirectorWindow: blockClient FAILED - clientId=" +
                     std::to_wstring(clientId));
             }
+
             BlockResult* resultPtr = new BlockResult(result);
             PostMessageW(m_hWnd, WM_DIRECTOR_BLOCK_RESULT, 0, (LPARAM)resultPtr);
             g_logger.info(L"DirectorWindow: background thread for blockClient completed");
             }).detach();
     }
-    // =========================================================================
+    
     // ОБРАБОТКА ВЫБОРА КЛИЕНТА В СПИСКЕ
-    // =========================================================================
+    
     void onClientSelected() {
         int selectedIndex = ListView_GetNextItem(m_hClientsList, -1, LVNI_SELECTED);
         if (selectedIndex == -1) {
@@ -1183,9 +1201,8 @@ private:
             L", phone=" + m_selectedClientPhone +
             L", blocked=" + std::to_wstring(isBlocked));
     }
-    // =========================================================================
+    
     // ФОРМАТИРОВАНИЕ TIMESTAMP В СТРОКУ
-    // =========================================================================
     std::wstring formatTimestamp(int64_t timestamp) {
         if (timestamp == 0) return L"-";
         time_t time = static_cast<time_t>(timestamp);
@@ -1197,9 +1214,9 @@ private:
         wcsftime(buf, 32, L"%Y-%m-%d %H:%M", &tm_buf);
         return std::wstring(buf);
     }
-    // =========================================================================
+    
     // ПОЛУЧЕНИЕ ТЕКУЩЕГО ВРЕМЕНИ В ВИДЕ СТРОКИ
-    // =========================================================================
+    
     std::wstring getCurrentTimeString() {
         auto now = std::chrono::system_clock::now();
         time_t time = std::chrono::system_clock::to_time_t(now);
@@ -1211,9 +1228,9 @@ private:
         wcsftime(buf, 32, L"%H:%M:%S", &tm_buf);
         return std::wstring(buf);
     }
-    // =========================================================================
+   
     // ПОИСК
-    // =========================================================================
+   
     void onSearch() {
         wchar_t searchBuf[100];
         GetWindowTextW(m_hSearchEdit, searchBuf, 100);
@@ -1221,19 +1238,22 @@ private:
         g_logger.info(L"DirectorWindow: search filter set to: " + m_searchFilter);
         updateUI();
     }
-    // =========================================================================
+   
     // ОКОННАЯ ПРОЦЕДУРА
-    // =========================================================================
+   
     static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
         DirectorWindow* pThis = nullptr;
         if (msg == WM_CREATE) {
             CREATESTRUCTW* cs = reinterpret_cast<CREATESTRUCTW*>(lParam);
+
             pThis = reinterpret_cast<DirectorWindow*>(cs->lpCreateParams);
             SetWindowLongPtrW(hWnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(pThis));
+
             pThis->m_hWnd = hWnd;
             pThis->createFontsAndBrushes();
             pThis->createControls();
             pThis->loadDirectorStats();
+
             pThis->m_running = true;
             pThis->m_refreshThread = std::thread([pThis]() {
                 while (pThis->m_running) {
@@ -1244,101 +1264,99 @@ private:
                         pThis->loadDirectorStats();
                     }
                 }
-                });
+            });
             return 0;
         }
         pThis = reinterpret_cast<DirectorWindow*>(GetWindowLongPtrW(hWnd, GWLP_USERDATA));
         if (!pThis) return DefWindowProcW(hWnd, msg, wParam, lParam);
         switch (msg) {
-        case WM_DIRECTOR_DATA_LOADED:
-            g_logger.info(L"DirectorWindow: WM_DIRECTOR_DATA_LOADED received");
-            pThis->updateUI();
-            return 0;
-        case WM_DIRECTOR_BLOCK_RESULT: {
-            BlockResult* result = reinterpret_cast<BlockResult*>(lParam);
-            if (result->success) {
-                // =================================================================
-                // НОВОЕ: показываем причину блокировки в сообщении об успехе
-                // =================================================================
-                std::wstring msgText = result->message;
-                if (result->blocked && !result->blockReason.empty()) {
-                    msgText += L"\n\nПричина: " + result->blockReason;
-                }
-                MessageBoxW(pThis->m_hWnd, msgText.c_str(),
-                    L"Успех", MB_OK | MB_ICONINFORMATION);
-                pThis->loadDirectorStats();
-            }
-            else {
-                MessageBoxW(pThis->m_hWnd, result->message.c_str(),
-                    L"Ошибка", MB_OK | MB_ICONERROR);
-            }
-            pThis->m_isBlocking = false;
-            EnableWindow(pThis->m_hBlockBtn, TRUE);
-            EnableWindow(pThis->m_hUnblockBtn, TRUE);
-            delete result;
-            return 0;
-        }
-        case WM_DIRECTOR_ERROR: {
-            const wchar_t* errorMsg = reinterpret_cast<const wchar_t*>(lParam);
-            SetWindowTextW(pThis->m_hStatusLabel, errorMsg);
-            pThis->m_isLoading = false;
-            EnableWindow(pThis->m_hRefreshBtn, TRUE);
-            return 0;
-        }
-        case WM_COMMAND: {
-            WORD id = LOWORD(wParam);
-            WORD code = HIWORD(wParam);
-            if (code == BN_CLICKED) {
-                switch (id) {
-                case IDC_DIRECTOR_REFRESH_BTN:
-                    g_logger.info(L"DirectorWindow: Refresh button clicked");
+            case WM_DIRECTOR_DATA_LOADED:
+                g_logger.info(L"DirectorWindow: WM_DIRECTOR_DATA_LOADED received");
+                pThis->updateUI();
+                return 0;
+            case WM_DIRECTOR_BLOCK_RESULT: {
+                BlockResult* result = reinterpret_cast<BlockResult*>(lParam);
+                if (result->success) {
+                    // показываем причину блокировки в сообщении об успехе
+                    std::wstring msgText = result->message;
+                    if (result->blocked && !result->blockReason.empty()) {
+                        msgText += L"\n\nПричина: " + result->blockReason;
+                    }
+                    MessageBoxW(pThis->m_hWnd, msgText.c_str(),
+                        L"Успех", MB_OK | MB_ICONINFORMATION);
                     pThis->loadDirectorStats();
-                    break;
-                case IDC_DIRECTOR_BLOCK_BTN:
-                    g_logger.info(L"DirectorWindow: Block button clicked");
-                    if (pThis->m_selectedClientId > 0) {
-                        // =================================================================
-                        // НОВОЕ: показываем диалог ввода причины блокировки
-                        // =================================================================
-                        std::wstring reason;
-                        BlockReasonDialog dialog;
-                        if (dialog.show(pThis->m_hWnd, reason)) {
-                            // Пользователь подтвердил блокировку с причиной
-                            g_logger.info(L"DirectorWindow: block confirmed with reason: " + reason);
-                            pThis->blockClient(pThis->m_selectedClientId, true, reason);
-                        }
-                        else {
-                            g_logger.info(L"DirectorWindow: block cancelled by user");
-                        }
-                    }
-                    break;
-                case IDC_DIRECTOR_UNBLOCK_BTN:
-                    g_logger.info(L"DirectorWindow: Unblock button clicked");
-                    if (pThis->m_selectedClientId > 0) {
-                        int result = MessageBoxW(pThis->m_hWnd,
-                            (L"Вы уверены, что хотите разблокировать клиента\n" +
-                                pThis->m_selectedClientPhone + L"?\n\n" +
-                                L"Причина блокировки будет удалена.").c_str(),
-                            L"Подтверждение разблокировки",
-                            MB_YESNO | MB_ICONQUESTION);
-                        if (result == IDYES) {
-                            // При разблокировке причина очищается на сервере
-                            pThis->blockClient(pThis->m_selectedClientId, false, L"");
-                        }
-                    }
-                    break;
-                case IDC_DIRECTOR_SEARCH_BTN:
-                    g_logger.info(L"DirectorWindow: Search button clicked");
-                    pThis->onSearch();
-                    break;
-                case IDC_DIRECTOR_CLOSE_BTN:
-                    g_logger.info(L"DirectorWindow: Close button clicked");
-                    DestroyWindow(hWnd);
-                    break;
                 }
+                else {
+                    MessageBoxW(pThis->m_hWnd, result->message.c_str(),
+                        L"Ошибка", MB_OK | MB_ICONERROR);
+                }
+                pThis->m_isBlocking = false;
+                EnableWindow(pThis->m_hBlockBtn, TRUE);
+                EnableWindow(pThis->m_hUnblockBtn, TRUE);
+                delete result;
+                return 0;
             }
-            return 0;
-        }
+            case WM_DIRECTOR_ERROR: {
+                const wchar_t* errorMsg = reinterpret_cast<const wchar_t*>(lParam);
+                SetWindowTextW(pThis->m_hStatusLabel, errorMsg);
+                pThis->m_isLoading = false;
+                EnableWindow(pThis->m_hRefreshBtn, TRUE);
+                return 0;
+            }
+            case WM_COMMAND: {
+                WORD id = LOWORD(wParam);
+                WORD code = HIWORD(wParam);
+                if (code == BN_CLICKED) {
+                    switch (id) {
+                        case IDC_DIRECTOR_REFRESH_BTN:
+                            g_logger.info(L"DirectorWindow: Refresh button clicked");
+                            pThis->loadDirectorStats();
+                            break;
+                        case IDC_DIRECTOR_BLOCK_BTN:
+                            g_logger.info(L"DirectorWindow: Block button clicked");
+                            if (pThis->m_selectedClientId > 0) {
+                                // показываем диалог ввода причины блокировки
+                                std::wstring reason;
+                                BlockReasonDialog dialog;
+
+                                if (dialog.show(pThis->m_hWnd, reason)) {
+                                    // Пользователь подтвердил блокировку с причиной
+                                    g_logger.info(L"DirectorWindow: block confirmed with reason: " + reason);
+                                    pThis->blockClient(pThis->m_selectedClientId, true, reason);
+                                }
+                                else {
+                                    g_logger.info(L"DirectorWindow: block cancelled by user");
+                                }
+                            }
+                            break;
+                        case IDC_DIRECTOR_UNBLOCK_BTN:
+                            g_logger.info(L"DirectorWindow: Unblock button clicked");
+                            if (pThis->m_selectedClientId > 0) {
+                                int result = MessageBoxW(pThis->m_hWnd,
+                                    (L"Вы уверены, что хотите разблокировать клиента\n" +
+                                        pThis->m_selectedClientPhone + L"?\n\n" +
+                                        L"Причина блокировки будет удалена.").c_str(),
+                                    L"Подтверждение разблокировки",
+                                    MB_YESNO | MB_ICONQUESTION);
+                                if (result == IDYES) {
+                                    // При разблокировке причина очищается на сервере
+                                    pThis->blockClient(pThis->m_selectedClientId, false, L"");
+                                }
+                            }
+                            break;
+                        case IDC_DIRECTOR_SEARCH_BTN:
+                            g_logger.info(L"DirectorWindow: Search button clicked");
+                            pThis->onSearch();
+                            break;
+                        case IDC_DIRECTOR_CLOSE_BTN:
+                            g_logger.info(L"DirectorWindow: Close button clicked");
+                            DestroyWindow(hWnd);
+                            break;
+                    }
+                }
+                return 0;
+            }
+
         case WM_NOTIFY: {
             NMHDR* nmhdr = reinterpret_cast<NMHDR*>(lParam);
             // Обработка NM_CUSTOMDRAW для подсветки заблокированных комитентов
@@ -1420,9 +1438,8 @@ private:
         return DefWindowProcW(hWnd, msg, wParam, lParam);
     }
 public:
-    // =========================================================================
+    
     // КОНСТРУКТОР
-    // =========================================================================
     DirectorWindow()
         : m_hWnd(nullptr)
         , m_hTabControl(nullptr)
@@ -1450,20 +1467,20 @@ public:
     {
         g_logger.info(L"DirectorWindow: constructor");
     }
-    // =========================================================================
+    
     // ДЕСТРУКТОР
-    // =========================================================================
     ~DirectorWindow() {
         g_logger.info(L"DirectorWindow: destructor");
     }
-    // =========================================================================
+    
     // ПОКАЗАТЬ ОКНО (МОДАЛЬНО)
-    // =========================================================================
     void show() {
         g_logger.info(L"DirectorWindow: show() called");
         static bool classRegistered = false;
         if (!classRegistered) {
+
             WNDCLASSEXW wcex = {};
+
             wcex.cbSize = sizeof(WNDCLASSEX);
             wcex.style = CS_HREDRAW | CS_VREDRAW;
             wcex.lpfnWndProc = WndProc;
@@ -1472,6 +1489,7 @@ public:
             wcex.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
             wcex.lpszClassName = CLASS_NAME;
             wcex.hIcon = LoadIcon(nullptr, IDI_APPLICATION);
+
             if (!RegisterClassExW(&wcex)) {
                 g_logger.error(L"DirectorWindow: RegisterClassExW failed");
                 return;
@@ -1483,12 +1501,13 @@ public:
         int screenH = GetSystemMetrics(SM_CYSCREEN);
         int x = (screenW - DirectorConfig::WINDOW_WIDTH) / 2;
         int y = (screenH - DirectorConfig::WINDOW_HEIGHT) / 2;
+
         m_hWnd = CreateWindowExW(
             WS_EX_WINDOWEDGE,
             CLASS_NAME,
             L"Панель управления директора магазина СОВЕТСКИЙ",
-            WS_OVERLAPPEDWINDOW,   // ← ИЗМЕНЕНО: убрано удаление WS_MAXIMIZEBOX и WS_THICKFRAME
-            CW_USEDEFAULT, CW_USEDEFAULT, // можно указать конкретные координаты, но при максимизации они не важны
+            WS_OVERLAPPEDWINDOW,   
+            CW_USEDEFAULT, CW_USEDEFAULT, 
             screenW, screenH,      // начальный размер (будет перекрыт максимизацией)
             nullptr, nullptr, g_hInstance, this
         );
@@ -1497,9 +1516,12 @@ public:
             return;
         }
         g_logger.info(L"DirectorWindow: window created successfully");
+
         ShowWindow(m_hWnd, SW_SHOW);
         UpdateWindow(m_hWnd);
+
         g_logger.info(L"DirectorWindow: window shown, entering message loop");
+
         MSG msg;
         while (GetMessage(&msg, nullptr, 0, 0)) {
             TranslateMessage(&msg);

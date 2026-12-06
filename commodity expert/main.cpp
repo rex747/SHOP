@@ -1,6 +1,5 @@
 // main.cpp – WorkerApp (окно товароведа)
 // Отдельное приложение для управления очередями
-// Теперь требует авторизации через LoginWindow
 
 #define WIN32_LEAN_AND_MEAN
 #pragma comment(linker, "/SUBSYSTEM:WINDOWS")
@@ -30,8 +29,6 @@ AuthManager g_authManager;
 
 #pragma comment(linker, "/manifestdependency:\"type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'\"")
 
-//constexpr const wchar_t* DIRECTOR_PHONE = L"+79914869324"; // Телефон директора магазина 
-
 int WINAPI wWinMain(_In_ HINSTANCE hInstance,
     _In_opt_ HINSTANCE hPrevInstance,
     _In_ LPWSTR lpCmdLine,
@@ -53,8 +50,7 @@ int WINAPI wWinMain(_In_ HINSTANCE hInstance,
     }
 
     g_logger.info(L"WorkerApp started");
-    //g_logger.info(L"Director phone constant: " + std::wstring(DIRECTOR_PHONE));
-
+    
     // Инициализация HTTPS клиента
     if (!g_httpsClient.initialize()) {
         g_logger.error(L"HTTPS client initialization failed");
@@ -62,10 +58,11 @@ int WINAPI wWinMain(_In_ HINSTANCE hInstance,
         return 1;
     }
 
-    // === Восстановлен вход товароведа ===
+    // === вход товароведа ===
     HWND hDummy = GetDesktopWindow();
     LoginWindow loginWnd;
     bool loginSuccess = loginWnd.show(hDummy);
+
     if (!loginSuccess) {
         g_logger.info(L"Login cancelled or failed, exiting WorkerApp");
         MessageBoxW(nullptr, L"Для работы товароведа требуется вход в систему.", L"Внимание", MB_OK);
@@ -77,6 +74,7 @@ int WINAPI wWinMain(_In_ HINSTANCE hInstance,
     // определяем роль из JWT-токена / ответа сервера, сохранённую в AuthManager.
     std::wstring userPhone = g_authManager.getPhone();
     std::wstring userRole = g_authManager.getRole();
+
     g_logger.info(L"User phone after login: " + userPhone);
     g_logger.info(L"User role after login: " + userRole);
 
@@ -98,11 +96,7 @@ int WINAPI wWinMain(_In_ HINSTANCE hInstance,
     g_logger.info(L"WORKER/CLIENT DETECTED: role=" + userRole + L", phone=" + userPhone);
     g_logger.info(L"Starting WorkerWindow");
 
-    // =====================================================================
-    // ИСПРАВЛЕНИЕ: Инициализация общих элементов управления в дочернем потоке
-    // перед созданием WorkerWindow. Это гарантирует, что классы ListView,
-    // TabControl и др. будут зарегистрированы для данного потока.
-    // =====================================================================
+    // Инициализация общих элементов управления в дочернем потоке
     std::thread workerThread([]() {
         // Повторная инициализация для потока (безопасна, если уже вызвана)
         INITCOMMONCONTROLSEX icex = {};

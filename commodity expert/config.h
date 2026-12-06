@@ -4,26 +4,26 @@
 #include <filesystem>
 #include <shlobj.h>
 
-// Предупреждение для сборщика о хардкоде паролей в продакшене
+// Предупреждение для сборщика о хардкоде паролей
 #pragma message("WARNING: Hardcoded credentials detected in config.h. Move to secure storage (e.g., Windows DPAPI or env vars) for production.")
 
 namespace Config {
     // Server configuration
-    constexpr const wchar_t* SERVER_HOST = L"77.222.32.209";
-    constexpr int SERVER_PORT = 8443;
-    constexpr const wchar_t* SERVER_BASE_URL = L"https://77.222.32.209:8443/api/v1";
+    constexpr const wchar_t* SERVER_HOST = L"192.168.3.2";
+    constexpr int SERVER_PORT = 8082; //for test
+    constexpr const wchar_t* SERVER_BASE_URL = L"https://192.168.3.2:8082/api/v1"; //for test
 
     // Database configuration
-    constexpr const wchar_t* DB_HOST = L"77.222.32.209";
+    constexpr const wchar_t* DB_HOST = L"127.0.0.1";
     constexpr int DB_PORT = 5432;
-    constexpr const wchar_t* DB_NAME = L"kiosk_db";
-    constexpr const wchar_t* DB_USER = L"kiosk_user";
-    constexpr const wchar_t* DB_PASSWORD = L"secure_password_here"; // TODO: Вынести в защищенное хранилище
+    constexpr const wchar_t* DB_NAME = L"kiosk_db"; //for test
+    constexpr const wchar_t* DB_USER = L"kiosk_user"; //for test
+    constexpr const wchar_t* DB_PASSWORD = L"123"; 
 
     // 1C Integration
-    constexpr const wchar_t* ONEC_BASE_URL = L"http://1c-server:1550/hs/exchange";
-    constexpr const wchar_t* ONEC_USER = L"1c_user";
-    constexpr const wchar_t* ONEC_PASSWORD = L"1c_password"; // TODO: Вынести в защищенное хранилище
+    constexpr const char* ONEC_URL = "http://127.0.0.1/Rozniza_base/hs/kiosk_sync";
+    constexpr const char* ONEC_USER = "onec_sync";
+    constexpr const char* ONEC_PASSWORD = "123456";
 
     // Terminal settings
     constexpr int MAX_ITEMS_GENERAL_QUEUE = 20;

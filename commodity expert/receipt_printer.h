@@ -1,14 +1,8 @@
 ﻿// receipt_printer.h
-// =============================================================================
 // МОДУЛЬ ПЕЧАТИ «ПРИЛОЖЕНИЕ К ДОГОВОРУ»
-// ИСПРАВЛЕНИЯ Senior Developer (C++20, Production):
-// 1. TAPE_WIDTH_MM = 70мм (80мм лента - 5мм левое поле - 5мм правое поле)
-// 2. tableW уменьшен с 88% до 82% для гарантии попадания в 70мм
-// 3. Шрифты увеличены с 3 пт до 6-9 пт для четкости термопечати
-// 4. barcodeMaxWMm уменьшен с 37 до 18мм (в 2 раза)
-// 5. Добавлен y += lineStep перед отрисовкой ШК (дата и номер НАД ШК)
-// =============================================================================
+
 #pragma once
+
 #include <windows.h>
 #include <winspool.h>
 #include <string>
@@ -20,10 +14,13 @@
 #include <shlobj.h>
 #include <gdiplus.h>
 #include <mutex>
+
 #pragma comment(lib, "gdiplus.lib")
+
 #include "logger.h"
 #include "string_utils.h"
 #include "shop_barcode.h"
+
 #pragma comment(lib, "winspool.lib")
 
 #ifdef min
@@ -61,7 +58,7 @@ namespace CommissionCalc {
 
 namespace ReceiptConfig {
     constexpr int APPENDIX_VALID_DAYS = 15;
-    // ИСПРАВЛЕНО: 70мм печатной области
+    // 70мм печатной области
     constexpr int TAPE_WIDTH_MM = 70;
     inline const wchar_t* PRINTER_NAME_OVERRIDE = L"";
     inline const wchar_t* CONTRACT_TITLE = L"Приложение к договору ";
@@ -170,10 +167,7 @@ namespace ReceiptUtils {
 }
 
 namespace Code128 {
-    // ================================================================
     // ТАБЛИЦЫ КОДИРОВАНИЯ EAN-13 (GS1 Standard)
-    // Размещены здесь, чтобы не нарушать правило "не добавлять новые функции".
-    // ================================================================
     const std::string L_A[] = { "0001101", "0011001", "0010011", "0111101", "0100011", "0110001", "0101111", "0111011", "0110111", "0001011" };
     const std::string L_B[] = { "0100111", "0110011", "0011011", "0100001", "0011101", "0111001", "0000101", "0010001", "0001001", "0010111" };
     const std::string R_C[] = { "1110010", "1100110", "1101100", "1000010", "1011100", "1001110", "1010000", "1000100", "1001000", "1110100" };
@@ -200,10 +194,8 @@ namespace Code128 {
     }
 
     inline std::vector<int> buildModules(const std::string& payload) {
-        // =====================================================================
         // ПРОВЕРКА НА EAN-13: Если payload состоит ровно из 13 цифр, 
         // используем стандартный визуальный энкодер GS1 EAN-13 (95 модулей).
-        // =====================================================================
         bool isEan13 = (payload.length() == 13);
         if (isEan13) {
             for (char c : payload) {
@@ -257,10 +249,8 @@ namespace Code128 {
             return modules;
         }
 
-        // =====================================================================
-        // ЛЕГАСИ / CODE128: Если это не EAN-13 (например, "SHOPAPP..."), 
+        // Если это не EAN-13 (например, "SHOPAPP..."), 
         // используем исходный алгоритм Code128.
-        // =====================================================================
         std::vector<int> values;
         values.push_back(104); // Start Code B
         long long sum = 104;
@@ -922,7 +912,7 @@ private:
         auto mmX = [&](int mm) { return MulDiv(mm * 10, dpiX, 254); };
         auto mmY = [&](int mm) { return MulDiv(mm * 10, dpiY, 254); };
 
-        // Шрифты — БЕЗ ИЗМЕНЕНИЙ
+        // Шрифты 
         auto font = [&](int pt, bool bold) {
             return CreateFontW(-MulDiv(pt, dpiY, 72), 0, 0, 0, bold ? FW_BOLD : FW_NORMAL,
                 FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
@@ -951,7 +941,7 @@ private:
         time_t now = time(nullptr);
         time_t validUntil = now + static_cast<time_t>(ReceiptConfig::APPENDIX_VALID_DAYS) * 86400;
 
-        // === ЯВНЫЕ ПЕРЕНОСЫ СТРОК ПО ТРЕБОВАНИЮ ===
+        // === ЯВНЫЕ ПЕРЕНОСЫ СТРОК ===
         // CONSIGNOR: перенос после «комитент» и после первого «Правилами»
         const std::vector<std::wstring> consignorLines = {
             L"именуемый в дальнейшем «комитент»,",
@@ -1088,13 +1078,16 @@ private:
             int x = left;
             for (int k = 0; k < i; ++k) x += tableW * colPct[k] / 100;
             return x;
-            };
+        };
 
-        // Комиссия (логирование без изменений)
+        
         g_logger.info(L"ReceiptPrinter: === COMMISSION CALCULATION CONTROL ===");
+
         double totalClientAmountCalculated = 0.0;
         double totalStoreAmountCalculated = 0.0;
+
         std::vector<double> calculatedClientAmounts(d.items.size(), 0.0);
+
         for (size_t i = 0; i < d.items.size(); ++i) {
             const auto& item = d.items[i];
             auto rates = CommissionCalc::calculateByPrice(item.price);
@@ -1133,8 +1126,8 @@ private:
         };
 
         // Итоговая строка: два ряда по 20 мм
-//   ряд 1: [Общее количество] [Сумма на продажу]
-//   ряд 2: [Сумма на руки]    (под «Общее количество»)
+        //   ряд 1: [Общее количество] [Сумма на продажу]
+        //   ряд 2: [Сумма на руки]    (под «Общее количество»)
         auto drawTotalsRow = [&]() {
             const int hdrH = 2 * lineStep + 2;
             const int totalsCellW = mmX(20);   // 20 мм на ячейку

@@ -1,29 +1,8 @@
 ﻿// queue_display_window.h
-// =============================================================================
 // ОКНО ОТОБРАЖЕНИЯ ОЧЕРЕДЕЙ НА ТВ-МОНИТОРЕ
-// =============================================================================
-// ИСПРАВЛЕНИЯ 28.08.2026 (ФИНАЛЬНАЯ ВЕРСИЯ ПО ЗАДАНИЮ):
-//
-// 1. ИЗМЕНЕНО ОТОБРАЖЕНИЕ: вместо 6 отдельных очередей показывается
-//    ОДНА ОБЩАЯ ОЧЕРЕДЬ из всех ожидающих талонов (статус 'waiting'/'pending').
-//    Сортировка выполняется по времени создания талона (created_at).
-//    Отображаются три колонки:
-//      - Тип очереди и номер талона (например, "Общая очередь G001")
-//      - Порядковый номер в общей очереди (1, 2, 3, ...)
-//      - Время взятия талона (в формате HH:MM:SS)
-//
-// 2. В нижней части экрана оставлено место для рекламы (1/4 от высоты).
-//
-// 3. Сохранена функциональность озвучивания (TTS) для вновь принятых талонов
-//    (не влияет на отображение общей очереди).
-//
-// 4. Исправлен парсинг ответа сервера: для ожидающих талонов поле created_at
-//    сохраняется в DisplayTicket::acceptedAt (переиспользование существующего поля,
-//    новая переменная не добавляется).
-//
-// 5. Добавлено полное логгирование каждого шага для отладки.
-// =============================================================================
+
 #pragma once
+
 #include <windows.h>
 #include <commctrl.h>
 #include <string>
@@ -40,11 +19,13 @@
 #include <sapi.h>
 #include <sphelper.h>
 #include <nlohmann/json.hpp>
+
 #include "config.h"
 #include "logger.h"
 #include "https_client.h"
 #include "string_utils.h"
 #include "auth_manager.h"
+
 #pragma comment(lib, "ole32.lib")
 #pragma comment(lib, "sapi.lib")
 #pragma comment(lib, "comctl32.lib")
@@ -120,9 +101,7 @@ private:
 
     static constexpr const wchar_t* CLASS_NAME = L"QueueDisplayWindowClass";
 
-    // =========================================================================
     // ИНИЦИАЛИЗАЦИЯ TTS
-    // =========================================================================
     void initializeTTS() {
         HRESULT hr = CoInitializeEx(NULL, COINIT_MULTITHREADED);
         if (FAILED(hr) && hr != S_FALSE) {
@@ -164,15 +143,8 @@ private:
     }
 
     void pollLoop() {
-        // =====================================================================
         // ФОНОВЫЙ ПОТОК ОПРОСА СЕРВЕРА ДЛЯ ТВ-МОНИТОРА
-        // =====================================================================
-        // Требования потокобезопасности:
-        // 1. Использовать atomic-флаг m_running.
-        // 2. Обернуть сетевой запрос и парсинг в try/catch.
-        // 3. Не отправлять сообщения, если окно уже не существует.
-        // 4. Спать короткими интервалами для быстрого завершения потока.
-        // =====================================================================
+        
         g_logger.info(L"QueueDisplayWindow: poll loop started, interval=" +
             std::to_wstring(DisplayConfig::POLL_INTERVAL_MS) + L" ms");
 
@@ -208,10 +180,7 @@ private:
                 g_logger.error(L"QueueDisplayWindow: poll loop unknown exception");
             }
 
-            // =================================================================
-            // Спим полный интервал опроса, но короткими кусками по 100 мс.
-            // Это позволяет быстро завершить поток при закрытии окна.
-            // =================================================================
+            
             for (int waitedMs = 0;
                 waitedMs < DisplayConfig::POLL_INTERVAL_MS && m_running.load();
                 waitedMs += 100) {
@@ -222,9 +191,7 @@ private:
         g_logger.info(L"QueueDisplayWindow: poll loop stopped");
     }
 
-    // =========================================================================
-    // ПАРСИНГ ОТВЕТА СЕРВЕРА (ИСПРАВЛЕН)
-    // =========================================================================
+    // ПАРСИНГ ОТВЕТА СЕРВЕРА
     DisplaySnapshot parseDisplayResponse(const json& response) {
         g_logger.info(L"parseDisplayResponse: parsing server response");
         DisplaySnapshot snapshot;
@@ -308,9 +275,7 @@ private:
         return snapshot;
     }
 
-    // =========================================================================
-    // ОБРАБОТЧИК НОВЫХ ДАННЫХ (TTS ДЛЯ ПРИНЯТЫХ - БЕЗ ИЗМЕНЕНИЙ)
-    // =========================================================================
+    // ОБРАБОТЧИК НОВЫХ ДАННЫХ (TTS ДЛЯ ПРИНЯТЫХ)
     void onDataReady() {
         DisplaySnapshot snapshotCopy;
         {
@@ -325,7 +290,7 @@ private:
                 L"TTS suppressed for all pre-existing accepted tickets");
         }
 
-        // Очистка m_spokenTickets (без изменений)
+        // Очистка m_spokenTickets
         std::set<std::wstring> currentAcceptedKeys;
         for (const auto& queue : snapshotCopy.queues) {
             for (const auto& ticket : queue.accepted) {
@@ -345,7 +310,7 @@ private:
             }
         }
 
-        // Озвучивание новых принятых талонов (без изменений)
+        // Озвучивание новых принятых талонов 
         for (const auto& queue : snapshotCopy.queues) {
             for (const auto& ticket : queue.accepted) {
                 std::wstring key = queue.queueId + L":" + ticket.ticketNumber;
@@ -379,9 +344,7 @@ private:
         InvalidateRect(m_hWnd, NULL, TRUE);
     }
 
-    // =========================================================================
     // ОТРИСОВКА ОДНОЙ ОБЩЕЙ ОЧЕРЕДИ (НОВАЯ ЛОГИКА)
-    // =========================================================================
     void renderQueues(HDC hdc, int clientWidth, int clientHeight) {
         g_logger.info(L"renderQueues: started, clientWidth=" +
             std::to_wstring(clientWidth) + L", clientHeight=" +
@@ -428,11 +391,9 @@ private:
             return;
         }
 
-        // =====================================================================
         // 1. СОБИРАЕМ ВСЕ ОЖИДАЮЩИЕ ТАЛОНЫ ИЗ ВСЕХ ОЧЕРЕДЕЙ
-        // =====================================================================
         struct UnifiedTicket {
-            std::wstring displayName;   // тип очереди (человекочитаемый)
+            std::wstring displayName;   // тип очереди
             std::wstring ticketNumber{};
             int64_t createdAt{};          // время создания (created_at из сервера)
         };
@@ -454,17 +415,13 @@ private:
         g_logger.info(L"renderQueues: total waiting tickets collected: " +
             std::to_wstring(unified.size()));
 
-        // =====================================================================
         // 2. СОРТИРУЕМ ПО ВРЕМЕНИ СОЗДАНИЯ (от старых к новым)
-        // =====================================================================
         std::sort(unified.begin(), unified.end(),
             [](const UnifiedTicket& a, const UnifiedTicket& b) {
                 return a.createdAt < b.createdAt;
             });
 
-        // =====================================================================
         // 3. ОТРИСОВКА ЗАГОЛОВКА ТАБЛИЦЫ
-        // =====================================================================
         int headerY = tableTop + 10;
         int lineHeight = 30;
         int leftMargin = 40;
@@ -494,9 +451,7 @@ private:
         SelectObject(hdc, hOldPen);
         DeleteObject(hPen);
 
-        // =====================================================================
         // 4. ОТРИСОВКА СТРОК ТАБЛИЦЫ
-        // =====================================================================
         int rowY = headerY + lineHeight + 6;
         int maxRows = (tableHeight - (rowY - tableTop)) / (lineHeight + 2);
         if (maxRows < 0) maxRows = 0;
@@ -534,9 +489,7 @@ private:
             displayed++;
         }
 
-        // =====================================================================
         // 5. ОТРИСОВКА РЕКЛАМНОГО БАННЕРА (1/4 ВЫСОТЫ)
-        // =====================================================================
         int adY = clientHeight - adHeight + 10;
         RECT adRect = { 10, adY, clientWidth - 10, clientHeight - 10 };
         HBRUSH hAdBrush = CreateSolidBrush(RGB(60, 60, 80));
@@ -560,9 +513,7 @@ private:
             L" tickets out of " + std::to_wstring(unified.size()));
     }
 
-    // =========================================================================
     // ФОРМАТИРОВАНИЕ TIMESTAMP В СТРОКУ ВРЕМЕНИ (HH:MM:SS)
-    // =========================================================================
     std::wstring formatTimestamp(int64_t timestamp) {
         if (timestamp == 0) return L"-";
         time_t t = static_cast<time_t>(timestamp);
@@ -577,9 +528,7 @@ private:
         return std::wstring(buf);
     }
 
-    // =========================================================================
     // ПОЛУЧЕНИЕ ТЕКУЩЕГО ВРЕМЕНИ В ВИДЕ СТРОКИ
-    // =========================================================================
     std::wstring getCurrentTimeString() {
         auto now = std::chrono::system_clock::now();
         time_t t = std::chrono::system_clock::to_time_t(now);
@@ -594,9 +543,7 @@ private:
         return std::wstring(buf);
     }
 
-    // =========================================================================
     // СОЗДАНИЕ РЕСУРСОВ (ШРИФТЫ, КИСТИ)
-    // =========================================================================
     void createResources() {
         m_hFontTitle = CreateFontW(DisplayConfig::FONT_TITLE_SIZE, 0, 0, 0,
             FW_BOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
@@ -631,9 +578,7 @@ private:
         g_logger.info(L"QueueDisplayWindow: resources released");
     }
 
-    // =========================================================================
     // ОКОННАЯ ПРОЦЕДУРА
-    // =========================================================================
     static LRESULT CALLBACK WndProc(HWND hWnd, UINT msg,
         WPARAM wParam, LPARAM lParam) {
         QueueDisplayWindow* pThis = nullptr;
@@ -695,16 +640,7 @@ public:
         g_logger.info(L"QueueDisplayWindow: constructor");
     }
     ~QueueDisplayWindow() {
-        // =====================================================================
-        // ПРОДАКШН-ЗАЩИТА ДЕСТРУКТОРА
-        // =====================================================================
-        // Деструктор обязан гарантировать, что поток опроса сервера
-        // остановлен и выполнен join().
-        //
-        // Обычно поток уже будет остановлен в WM_DESTROY, но если окно
-        // завершится нестандартно, защитный join здесь предотвратит
-        // std::terminate() в деструкторе std::thread.
-        // =====================================================================
+ 
         g_logger.info(L"QueueDisplayWindow: destructor entered");
 
         m_running.store(false);
@@ -804,17 +740,12 @@ public:
 
         g_logger.info(L"QueueDisplayWindow: window shown");
 
-        // =====================================================================
         // ЦИКЛ СООБЩЕНИЙ ОКНА ТВ-МОНИТОРА
-        // =====================================================================
         // GetMessage возвращает:
         //  > 0 — получено обычное сообщение;
         //    0 — получен WM_QUIT;
         //   -1 — ошибка получения сообщения.
-        //
-        // Старый вариант while (GetMessage(...)) ошибочно продолжал цикл при -1.
-        // Для продакшн-версии необходимо явно обрабатывать только > 0.
-        // =====================================================================
+ 
         MSG msg;
         BOOL getMessageResult = GetMessage(&msg, nullptr, 0, 0);
 
